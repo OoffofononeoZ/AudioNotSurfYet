@@ -10,12 +10,14 @@ Vue 3 / TypeScript / Vite 浏览器音频工作台。项目状态、技术契约
 
 ## 本地运行
 
-使用 Node.js 24.22.1 / npm 11.x，按现有 lockfile 安装依赖。
+使用 Node.js 24.22.1 和 `packageManager` 声明的 npm 11.19.1，按现有 lockfile 安装依赖。
 
 ```powershell
 npm ci
 npm run dev
 ```
+
+安装脚本策略在 `package.json` 的 `allowScripts` 中维护。Vite 所用的 esbuild 按 lockfile 中已审阅的版本允许执行二进制安装和校验。Windows 安装包使用 NSIS，跳过 Squirrel 的 `electron-winstaller` 脚本。`protobufjs` 的安装脚本只提示版本声明格式，跳过后仍可使用其运行时代码。
 
 桌面使用同一 lockfile：`npm run desktop:dev` 启动 Vite 与 Electron；`desktop:build` 生成独立应用目录，`desktop:dir` 生成未封装安装器的 Windows 应用，`desktop:package` 生成本地 NSIS 包，均不发布。产物位于忽略目录 `artifacts/desktop/`，网页 `dev/build/preview` 保留。`desktop:typecheck` 检查宿主，`test:desktop:unit` 检查文件授权/保存及资源边界；`test:desktop:smoke` / `test:desktop:packaged` 分别验证应用目录和 ASAR 的基础能力、重启恢复，`test:desktop:dev` 实际运行开发命令并检查隔离与空工作区关闭。
 
