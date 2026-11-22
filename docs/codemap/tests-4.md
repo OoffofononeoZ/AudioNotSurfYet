@@ -8,6 +8,8 @@
 
 | 文件 | 本地静态引用（最多显示 6 项） |
 | --- | --- |
+| [tests/scripts/run-editor-readiness-eval.mjs](../../tests/scripts/run-editor-readiness-eval.mjs) | — |
+| [tests/scripts/run-m10-eval.mjs](../../tests/scripts/run-m10-eval.mjs) | — |
 | [tests/scripts/run-m11-eval.mjs](../../tests/scripts/run-m11-eval.mjs) | — |
 | [tests/scripts/run-m12-eval.mjs](../../tests/scripts/run-m12-eval.mjs) | — |
 | [tests/scripts/run-m13-eval.mjs](../../tests/scripts/run-m13-eval.mjs) | — |
@@ -106,5 +108,3 @@
 | [tests/transcription/download-models.ps1](../../tests/transcription/download-models.ps1) | — |
 | [tests/transcription/drum-batch.test.ts](../../tests/transcription/drum-batch.test.ts) | [src/transcription/drumBatchModel.ts](../../src/transcription/drumBatchModel.ts)、[src/transcription/drumRuntime.ts](../../src/transcription/drumRuntime.ts) |
 | [tests/transcription/drum-comparison.worker.ts](../../tests/transcription/drum-comparison.worker.ts) | [src/transcription/drumBatchModel.ts](../../src/transcription/drumBatchModel.ts)、[src/transcription/drumOptions.ts](../../src/transcription/drumOptions.ts)、[src/transcription/monoResampler.ts](../../src/transcription/monoResampler.ts) |
-| [tests/transcription/drum-gpu-guard.test.ts](../../tests/transcription/drum-gpu-guard.test.ts) | [src/transcription/drumGpuGuard.ts](../../src/transcription/drumGpuGuard.ts) |
-| [tests/transcription/drum-vocabulary.test.ts](../../tests/transcription/drum-vocabulary.test.ts) | [src/transcription/drumVocabulary.ts](../../src/transcription/drumVocabulary.ts) |

@@ -1,5 +1,14 @@
 # Editor 自动标记验证
 
+## 原声钢琴配对评测
+
+以 `06e39ad` 完整 Editor 默认六输入为基线。音频和权重保存在本机 `artifacts/evals/piano/`，根目录的 `corpus/manifest.json` 固定逐曲划分、混音与干净轨 SHA、踏板及松键真值。重新生成用 FluidSynth 2.4.8、pretty-midi 0.2.10 随附 TimGM6mb、SoundFile 0.12.1 与 [Mutopia BWV 846 公共领域 MIDI](https://www.mutopiaproject.org/ftp/BachJS/BWV846/wtk1-prelude1/wtk1-prelude1.mid)。运行 `tests/transcription/piano/corpus.py --help` 查看输入。Spleeter 2.4.2 与 v1.4.0 五轨权重只用于本机评测，`spleeter_stems.py` 从相同混音生成独立钢琴轨。
+
+1. 准备仓库固定的 FT 和转录权重。设置 `PIANO_CORPUS=artifacts/evals/piano/corpus` 后运行 `npx playwright test piano-product.spec.ts --project=chrome --workers=1` 保存逐曲原始结果、默认筛选、源轨、工程和耗时。新版本须设置独立的 `PIANO_RUN` 保存目录。
+2. 在冻结基线版本分别设置 `PIANO_SPLIT=dev` 和 `test`，运行 `npx playwright test piano-stems.spec.ts --project=chrome --workers=1`。在相同钢琴参数下比较六轨、FT other、五轨和干净输入。调参曲的 other 音色分类器逐曲留一，封存曲只使用四首调参曲拟合的两组 MFCC 均值。
+3. `node tests/transcription/piano/compare.mjs dev` 和 `test` 使用真实默认筛选和 V2 工程应用函数。起音容差 50 ms，同音高一对一匹配；曲目等权。覆盖区间取并集，无钢琴段以每分钟误标计数，电钢琴另报。评分器回归用 `node --test tests/transcription/piano/score.test.mjs`。
+4. 调参阶段普通转录的两条入围路线为五轨独立钢琴的 distinct 解码／conservative 筛选，以及 FT other 的相同配置加音色分类。基线默认钢琴 F1 为 0.158，两个入围配置分别为 0.302 和 0.635。干净轨对照仅用来定位误差。钢琴专用模型另用 `specialist.mjs` 比较三种相同输入上的原始音符。
+
 本目录验证 DEC-075 的固定模型、预处理、鼓自定义词表、音符起止和后续 Editor 闭环。完整任务边界见 [契约](../../docs/architecture/processing/editor-auto-marking.md)。新增质量仍须 owner 试听复核；模型可运行不等于识别质量通过。
 
 ## 命令与资产
