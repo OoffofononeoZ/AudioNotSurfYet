@@ -8,6 +8,7 @@
 
 | 文件 | 本地静态引用（最多显示 6 项） |
 | --- | --- |
+| [tests/e2e/visualizer-offline-long.spec.ts](../../tests/e2e/visualizer-offline-long.spec.ts) | [src/visualizer/compositionModel.ts](../../src/visualizer/compositionModel.ts)、[src/visualizer/compositionTypes.ts](../../src/visualizer/compositionTypes.ts)、[src/visualizer/elementRegistry.ts](../../src/visualizer/elementRegistry.ts)、[tests/processing/systemSampler.ts](../../tests/processing/systemSampler.ts)、[tests/setup-visualizer-resources.ts](../../tests/setup-visualizer-resources.ts)、[tests/support/file-picker.ts](../../tests/support/file-picker.ts)、另 1 项，按需核对源码 |
 | [tests/e2e/visualizer-output.spec.ts](../../tests/e2e/visualizer-output.spec.ts) | [src/visualizer/compositionModel.ts](../../src/visualizer/compositionModel.ts)、[src/visualizer/compositionTypes.ts](../../src/visualizer/compositionTypes.ts)、[src/visualizer/elementRegistry.ts](../../src/visualizer/elementRegistry.ts)、[src/visualizer/exportPresets.ts](../../src/visualizer/exportPresets.ts)、[tests/setup-visualizer-resources.ts](../../tests/setup-visualizer-resources.ts)、[tests/support/file-picker.ts](../../tests/support/file-picker.ts)、另 2 项，按需核对源码 |
 | [tests/e2e/visualizer-parameter-history.spec.ts](../../tests/e2e/visualizer-parameter-history.spec.ts) | [src/visualizer/compositionTypes.ts](../../src/visualizer/compositionTypes.ts)、[tests/support/file-picker.ts](../../tests/support/file-picker.ts)、[tests/support/project-actions.ts](../../tests/support/project-actions.ts) |
 | [tests/e2e/visualizer-pixels.spec.ts](../../tests/e2e/visualizer-pixels.spec.ts) | [tests/support/file-picker.ts](../../tests/support/file-picker.ts) |
@@ -87,7 +88,7 @@
 | [tests/processing/p1-runtime.test.ts](../../tests/processing/p1-runtime.test.ts) | [src/processing/runtime.ts](../../src/processing/runtime.ts) |
 | [tests/processing/p1-storage.test.ts](../../tests/processing/p1-storage.test.ts) | [src/processing/modelCache.ts](../../src/processing/modelCache.ts)、[src/processing/modelManifest.ts](../../src/processing/modelManifest.ts)、[src/processing/storage.ts](../../src/processing/storage.ts)、[tests/processing/fixture.ts](../../tests/processing/fixture.ts) |
 | [tests/processing/persistentFixture.ts](../../tests/processing/persistentFixture.ts) | — |
-| [tests/processing/prepare-assets.mjs](../../tests/processing/prepare-assets.mjs) | — |
+| [tests/processing/prepare-assets.mjs](../../tests/processing/prepare-assets.mjs) | [scripts/lib/prepare-piano-assets.mjs](../../scripts/lib/prepare-piano-assets.mjs) |
 | [tests/processing/prepare-graph-probe.mjs](../../tests/processing/prepare-graph-probe.mjs) | — |
 | [tests/processing/prepare-probe.mjs](../../tests/processing/prepare-probe.mjs) | — |
 | [tests/processing/runtime-probe.worker.ts](../../tests/processing/runtime-probe.worker.ts) | [src/processing/dsp.ts](../../src/processing/dsp.ts)、[src/processing/modelCache.ts](../../src/processing/modelCache.ts)、[src/processing/modelManifest.ts](../../src/processing/modelManifest.ts)、[src/processing/runtime.ts](../../src/processing/runtime.ts)、[tests/processing/fixture.ts](../../tests/processing/fixture.ts) |
@@ -107,4 +108,3 @@
 | [tests/scripts/run-e8-eval.mjs](../../tests/scripts/run-e8-eval.mjs) | — |
 | [tests/scripts/run-e9-eval.mjs](../../tests/scripts/run-e9-eval.mjs) | — |
 | [tests/scripts/run-edge.mjs](../../tests/scripts/run-edge.mjs) | — |
-| [tests/scripts/run-editor-ft-eval.mjs](../../tests/scripts/run-editor-ft-eval.mjs) | — |

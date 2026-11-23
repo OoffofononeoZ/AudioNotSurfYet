@@ -5,7 +5,6 @@ import { hashBytes } from '../processing/sha256';
 import { validateCandidates, validateThresholds } from './candidates';
 import type { NoteThresholds, TranscriptionIdentity } from './candidateTypes';
 import type { TranscriptionBundle } from './workerProtocol';
-import { transcriptionModel } from './modelManifest';
 import { defaultReviewSettings, validateReviewSettings } from './reviewSettings';
 import type { ReviewSettings } from './reviewSettings';
 
@@ -72,9 +71,17 @@ function validateBundle(bundle: TranscriptionBundle): void {
         auxiliary.provenance.modelManifestHash !== identity.modelManifestHash ||
         auxiliary.provenance.runtimeManifestHash !== identity.runtimeManifestHash ||
         auxiliary.provenance.runtimeVersion !== ORT_VERSION ||
-        auxiliary.provenance.backend !== 'webgpu' ||
-        JSON.stringify(auxiliary.provenance.model) !== JSON.stringify(transcriptionModel('htdemucs-6s')) ||
-        auxiliary.stems.map(stem => stem.role).join(',') !== 'guitar,piano'
+        !auxiliary.stems.length ||
+        new Set(auxiliary.stems.map(stem => stem.role)).size !== auxiliary.stems.length ||
+        Object.keys(auxiliary.provenance.models).length !== auxiliary.stems.length ||
+        auxiliary.stems.some(
+            stem =>
+                !identity.selectedRoles.includes(stem.role) ||
+                !(
+                    (stem.role === 'guitar' && auxiliary.provenance.models.guitar === 'htdemucs-6s-webgpu') ||
+                    (stem.role === 'piano' && auxiliary.provenance.models.piano === 'spleeter-5stems-wasm')
+                ),
+        )
     )
         throw new ProcessingError('result-invalid', '辅助音频模型或歌曲身份不匹配。');
     const frames = Math.round(identity.durationSeconds * 44100),

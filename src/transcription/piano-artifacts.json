@@ -1,0 +1,132 @@
+{
+    "separation": [
+        {
+            "stem": "bass",
+            "file": "spleeter-5stem-bass-logits-fp16.onnx",
+            "bytes": 19662446,
+            "sha256": "a06adb692990dd3bb9aabf1cf3068b93036d1f6ae1aba68dc59a2d2230fdc650",
+            "url": "https://api.github.com/repos/matthewbae/spleeter-onnx-models/releases/assets/496004542?download=1"
+        },
+        {
+            "stem": "drums",
+            "file": "spleeter-5stem-drums-logits-fp16.onnx",
+            "bytes": 19662464,
+            "sha256": "6f9343d65b5d56ba27d4dc0d5df026304c4437802b90d60e615063e56c7d87fe",
+            "url": "https://api.github.com/repos/matthewbae/spleeter-onnx-models/releases/assets/496004543?download=1"
+        },
+        {
+            "stem": "other",
+            "file": "spleeter-5stem-other-logits-fp16.onnx",
+            "bytes": 19662448,
+            "sha256": "9638fb7dbc8a3bdcf28d68dd1a4c0bf57d5af339d434f9ccd53d6f0c0744b039",
+            "url": "https://api.github.com/repos/matthewbae/spleeter-onnx-models/releases/assets/496004541?download=1"
+        },
+        {
+            "stem": "piano",
+            "file": "spleeter-5stem-piano-logits-fp16.onnx",
+            "bytes": 19662381,
+            "sha256": "0c11f8124dc5dfe60229dd8c42c003d195aeae7830c8c7b598a84b29770e2d38",
+            "url": "https://api.github.com/repos/matthewbae/spleeter-onnx-models/releases/assets/496004540?download=1"
+        },
+        {
+            "stem": "vocals",
+            "file": "spleeter-5stem-vocals-logits-fp16.onnx",
+            "bytes": 19662097,
+            "sha256": "26b640cfd7f782dbc4a6de0e1f85590ce86529d7c1bff78e4c0fc4551d4d97bd",
+            "url": "https://api.github.com/repos/matthewbae/spleeter-onnx-models/releases/assets/496004539?download=1"
+        }
+    ],
+    "transcription": [
+        {
+            "file": "group1-shard1of15",
+            "bytes": 4194304,
+            "sha256": "d669737e3f576bd8540adb5ae0c71480fd325e96a0520eef5829b2e2f4f84d5e",
+            "url": "https://storage.googleapis.com/magentadata/js/checkpoints/transcription/onsets_frames_uni/group1-shard1of15"
+        },
+        {
+            "file": "group1-shard2of15",
+            "bytes": 4194304,
+            "sha256": "15a5a185ef9fa27a8e1a8c2aee008860ad97456c530ae439d8b0c742489762c5",
+            "url": "https://storage.googleapis.com/magentadata/js/checkpoints/transcription/onsets_frames_uni/group1-shard2of15"
+        },
+        {
+            "file": "group1-shard3of15",
+            "bytes": 4194304,
+            "sha256": "1ad5aacc69b32089eed465b27b7019be90a87ce8408c7a2381e13b93b466337c",
+            "url": "https://storage.googleapis.com/magentadata/js/checkpoints/transcription/onsets_frames_uni/group1-shard3of15"
+        },
+        {
+            "file": "group1-shard4of15",
+            "bytes": 4194304,
+            "sha256": "ad5ded35e65589dc02fa52396f65ee93e15f3c2b6410b24b319af1af5ec75091",
+            "url": "https://storage.googleapis.com/magentadata/js/checkpoints/transcription/onsets_frames_uni/group1-shard4of15"
+        },
+        {
+            "file": "group1-shard5of15",
+            "bytes": 4194304,
+            "sha256": "0c61a91dd78f6051b9945f91db39753fbde7603a609d52db93f4084c69ce1579",
+            "url": "https://storage.googleapis.com/magentadata/js/checkpoints/transcription/onsets_frames_uni/group1-shard5of15"
+        },
+        {
+            "file": "group1-shard6of15",
+            "bytes": 4194304,
+            "sha256": "861c5733f53ea0163b447a9dbb4a2c9e6cfa15eb87406d6433ccc8c10f193b19",
+            "url": "https://storage.googleapis.com/magentadata/js/checkpoints/transcription/onsets_frames_uni/group1-shard6of15"
+        },
+        {
+            "file": "group1-shard7of15",
+            "bytes": 4194304,
+            "sha256": "5c46095166a63f079cd7fd8a5a4ceb8013d21fb2559de29ff1549c93665bdd05",
+            "url": "https://storage.googleapis.com/magentadata/js/checkpoints/transcription/onsets_frames_uni/group1-shard7of15"
+        },
+        {
+            "file": "group1-shard8of15",
+            "bytes": 4194304,
+            "sha256": "a88d798f1cea738d5ed6e545a4897000111a672ed8a86ecc1ad4a4ff1062d9cb",
+            "url": "https://storage.googleapis.com/magentadata/js/checkpoints/transcription/onsets_frames_uni/group1-shard8of15"
+        },
+        {
+            "file": "group1-shard9of15",
+            "bytes": 4194304,
+            "sha256": "6c9a79e4a784c511a79b76fc2deaf1eaf54a35f9a6a877a9f7dd67e0d9613890",
+            "url": "https://storage.googleapis.com/magentadata/js/checkpoints/transcription/onsets_frames_uni/group1-shard9of15"
+        },
+        {
+            "file": "group1-shard10of15",
+            "bytes": 4194304,
+            "sha256": "310d515829a076d2c5463069da7861927075165e80aeba7ff106c276be24a882",
+            "url": "https://storage.googleapis.com/magentadata/js/checkpoints/transcription/onsets_frames_uni/group1-shard10of15"
+        },
+        {
+            "file": "group1-shard11of15",
+            "bytes": 4194304,
+            "sha256": "8ce7879bd2af6b4d20f98b20a3ccc0aa044c44942470da6360d4867dea1b9973",
+            "url": "https://storage.googleapis.com/magentadata/js/checkpoints/transcription/onsets_frames_uni/group1-shard11of15"
+        },
+        {
+            "file": "group1-shard12of15",
+            "bytes": 4194304,
+            "sha256": "b2473e619cdcfe507600a15d5dab1199e016c1a04a07fa395c4b8297ec4ed548",
+            "url": "https://storage.googleapis.com/magentadata/js/checkpoints/transcription/onsets_frames_uni/group1-shard12of15"
+        },
+        {
+            "file": "group1-shard13of15",
+            "bytes": 4194304,
+            "sha256": "1295c14e73b3e152e1a7c45fa26a23cccd813d70f89c845e4c20f65fc81b6d84",
+            "url": "https://storage.googleapis.com/magentadata/js/checkpoints/transcription/onsets_frames_uni/group1-shard13of15"
+        },
+        {
+            "file": "group1-shard14of15",
+            "bytes": 4194304,
+            "sha256": "eaf55ebc78b41707e9999ca43d12037144ee0a106d6ff2a03064dbaf6d37885c",
+            "url": "https://storage.googleapis.com/magentadata/js/checkpoints/transcription/onsets_frames_uni/group1-shard14of15"
+        },
+        {
+            "file": "group1-shard15of15",
+            "bytes": 3820736,
+            "sha256": "e3c153df9380933f5bbd738fa109e76cea5c454267972d1932704f54de747c31",
+            "url": "https://storage.googleapis.com/magentadata/js/checkpoints/transcription/onsets_frames_uni/group1-shard15of15"
+        }
+    ],
+    "graphSha256": "31d977700f71fc364d15a41bedbdd077dee1d1beb263cfadb5380da8ae164435"
+}

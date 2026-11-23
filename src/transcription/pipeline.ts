@@ -6,6 +6,9 @@ import { createStemAuditionSource } from '../processing/stemAuditionSource';
 import type { PcmReader } from '../processing/dsp';
 import { transcribeDrumReader } from './drumTranscription';
 import { transcribePitch } from './pitchModel';
+import { transcribePiano } from './pianoModel';
+import { writePianoStem } from './pianoStem';
+import pianoAssets from './piano-artifacts.json';
 import { openTranscriptionRuntime } from './modelSession';
 import { separateAuxiliary } from './auxiliarySeparation';
 import type { AuxiliaryResult } from './auxiliarySeparation';
@@ -72,13 +75,15 @@ export async function runTranscription(
         auxiliaryDirectory: null,
         timings: {},
     };
-    const needsAuxiliary = identity.selectedRoles.some(role => role === 'piano' || role === 'guitar');
     const frames = Math.round(identity.durationSeconds * 44100);
-    const capacity = async (ids: TranscriptionModelId[], additional = 0) => {
+    const capacity = async (
+        ids: TranscriptionModelId[],
+        additional = 0,
+        extraModels: { sha256: string; bytes: number }[] = [],
+    ) => {
         let missingBytes = 0;
-        for (const id of ids) {
-            const model = transcriptionModel(id),
-                cached = await databaseGet<Blob>('models', model.sha256);
+        for (const model of [...ids.map(transcriptionModel), ...extraModels]) {
+            const cached = await databaseGet<Blob>('models', model.sha256);
             if (!(cached instanceof Blob) || cached.size !== model.bytes) missingBytes += model.bytes;
         }
         checkCancelled(signal);
@@ -97,7 +102,11 @@ export async function runTranscription(
             message: error instanceof Error ? error.message : String(error),
         });
     };
-    const source = (role: TranscriptionRole, artifactId: string, model: 'adt-str' | 'basic-pitch') => ({
+    const source = (
+        role: TranscriptionRole,
+        artifactId: string,
+        model: 'adt-str' | 'basic-pitch' | 'onsets-frames',
+    ) => ({
         resultId: result.id,
         inputRole: role,
         artifactId,
@@ -167,17 +176,30 @@ export async function runTranscription(
         const at = performance.now();
         let lease: Awaited<ReturnType<typeof stemReader>> | undefined;
         try {
-            await capacity(['basic-pitch']);
+            await capacity(
+                role === 'piano' ? [] : ['basic-pitch'],
+                0,
+                role === 'piano' ? pianoAssets.transcription : [],
+            );
             lease = await stemReader(directory, stem, identity.trackId, signal);
             const module = await runtime();
-            const transcript = await transcribePitch(
-                module.ort,
-                lease.reader,
-                signal,
-                (phase, done, total) => progress(phase, role, done, total),
-                modelBase,
-                ROLE_PITCH_OPTIONS[role],
-            );
+            const transcript =
+                role === 'piano'
+                    ? await transcribePiano(
+                          module.ort,
+                          lease.reader,
+                          signal,
+                          (phase, done, total) => progress(phase, role, done, total),
+                          modelBase,
+                      )
+                    : await transcribePitch(
+                          module.ort,
+                          lease.reader,
+                          signal,
+                          (phase, done, total) => progress(phase, role, done, total),
+                          modelBase,
+                          ROLE_PITCH_OPTIONS[role],
+                      );
             const acousticStart = performance.now();
             const acoustic = await buildAcousticIndex(lease.reader, signal, (phase, done, total) =>
                 progress(phase, role, done, total),
@@ -194,7 +216,7 @@ export async function runTranscription(
                     strength: note.strength,
                     onsetStrength: note.onsetStrength,
                     deleted: false,
-                    source: source(role, directory, 'basic-pitch'),
+                    source: source(role, directory, role === 'piano' ? 'onsets-frames' : 'basic-pitch'),
                     acoustics: candidateAcoustics(
                         acoustic,
                         note.startSeconds,
@@ -222,7 +244,8 @@ export async function runTranscription(
             }
             result.completedRoles.push(role);
             result.timings[`${role}InferenceMs`] = transcript.inferenceMs;
-            result.timings[`${role}ActivationBytes`] = transcript.activationBytes;
+            if ('activationBytes' in transcript && typeof transcript.activationBytes === 'number')
+                result.timings[`${role}ActivationBytes`] = transcript.activationBytes;
         } catch (error) {
             result.candidates = result.candidates.filter(candidate => candidate.source.inputRole !== role);
             failed(role, error);
@@ -242,38 +265,33 @@ export async function runTranscription(
         await pitched(role, ft.source.directory, stem);
     }
     let auxiliary: AuxiliaryResult | null = null;
-    if (needsAuxiliary) {
-        const at = performance.now();
+    for (const role of ['guitar', 'piano'] as const) {
+        if (!identity.selectedRoles.includes(role)) continue;
+        const started = performance.now();
+        const report = (phase: string, done: number, total: number | null) => progress(phase, role, done, total);
         try {
             await capacity(
-                ['htdemucs-6s', 'basic-pitch'],
-                frames * (32 + (ft.source.descriptor.sampleRate === 44100 ? 0 : 8)),
+                role === 'guitar' ? ['htdemucs-6s', 'basic-pitch'] : [],
+                frames * (16 + (ft.source.descriptor.sampleRate === 44100 ? 0 : 8)),
+                role === 'piano' ? [...pianoAssets.separation, ...pianoAssets.transcription] : [],
             );
-            // The six-row session is released before Basic Pitch starts. Only
-            // the guitar and piano PCM is retained, in this job's OPFS folder.
-            auxiliary = await separateAuxiliary(
-                ft.source,
-                job.directory,
-                signal,
-                (phase, done, total) => progress(phase, 'piano/guitar', done, total),
-                modelBase,
-            );
-            result.auxiliaryDirectory = auxiliary.directory;
+            const part =
+                role === 'guitar'
+                    ? await separateAuxiliary(ft.source, job.directory, signal, report, modelBase, true)
+                    : await writePianoStem((await runtime()).ort, ft.source, job.directory, signal, report, modelBase);
+            if (auxiliary) {
+                auxiliary.stems.push(...part.stems);
+                Object.assign(auxiliary.provenance.models, part.provenance.models);
+                for (const key of Object.keys(part.timings) as (keyof typeof part.timings)[])
+                    auxiliary.timings[key] += part.timings[key];
+            } else auxiliary = part;
+            result.auxiliaryDirectory = part.directory;
+            result.timings[role + 'SeparationMs'] = performance.now() - started;
+            await pitched(role, part.directory, part.stems[0]!);
         } catch (error) {
-            for (const role of ['piano', 'guitar'] as const)
-                if (identity.selectedRoles.includes(role)) failed(role, error);
+            failed(role, error);
         }
-        result.timings.auxiliaryMs = performance.now() - at;
-        if (auxiliary)
-            for (const role of ['piano', 'guitar'] as const) {
-                if (!identity.selectedRoles.includes(role)) continue;
-                checkCancelled(signal);
-                const stem = auxiliary.stems.find(stem => stem.role === role)!;
-                await pitched(role, auxiliary.directory, stem);
-            }
     }
-    // Keep the existing auxiliary separation untouched. It initializes the GPU
-    // first; drum sessions then reuse that adapter without reassigning ORT env.
     await runDrums();
     checkCancelled(signal);
     result.timings.totalMs = performance.now() - started;

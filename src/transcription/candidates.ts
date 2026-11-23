@@ -148,7 +148,10 @@ export function validateCandidates(result: TranscriptionResult): void {
             if (
                 !['bass', 'vocals', 'piano', 'guitar', 'other', 'unknown'].includes(candidate.instrument) ||
                 candidate.source.inputRole === 'drums' ||
-                candidate.source.model !== 'basic-pitch' ||
+                !(
+                    candidate.source.model === 'basic-pitch' ||
+                    (candidate.source.model === 'onsets-frames' && candidate.source.inputRole === 'piano')
+                ) ||
                 !Number.isInteger(candidate.pitch) ||
                 candidate.pitch < 21 ||
                 candidate.pitch > 108 ||

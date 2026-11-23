@@ -194,6 +194,7 @@ function principalMarkers(
     const markers: SoundMarker[] = [];
     for (const [groupId, list] of grouped) {
         const group = soundGroup(list[0]!, settings);
+        const sensitivity = list.every(c => c.source.model === 'onsets-frames') ? 'sensitive' : settings.sensitivity;
         const byId = new Map(list.map(candidate => [candidate.id, candidate]));
         if (list[0]!.kind === 'drum') {
             const points = new Map<number, Array<{ candidate: MarkerCandidate; marker: SoundMarker }>>();
@@ -231,7 +232,7 @@ function principalMarkers(
                     start: Math.max(candidate.startSeconds, range.startSeconds),
                     end: Math.min(candidate.endSeconds, range.endSeconds),
                     candidate,
-                    attack: candidate.acoustics!.onset >= PROFILES[settings.sensitivity].onset,
+                    attack: candidate.acoustics!.onset >= PROFILES[sensitivity].onset,
                     attackTime:
                         range.startSeconds > candidate.startSeconds + 0.07
                             ? range.startSeconds
@@ -274,7 +275,7 @@ function principalMarkers(
             });
         };
         for (const range of ranges) {
-            if (!current || range.start > current.end + PROFILES[settings.sensitivity].gap) {
+            if (!current || range.start > current.end + PROFILES[sensitivity].gap) {
                 finish();
                 current = {
                     start: range.start,
@@ -325,7 +326,10 @@ export function deriveCandidateReview(
     validateReviewSettings(settings, result);
     const excluded: Record<string, string> = {};
     for (const candidate of result.candidates) {
-        const reason = exclusion(candidate, settings.sensitivity);
+        const reason = exclusion(
+            candidate,
+            candidate.source.model === 'onsets-frames' ? 'sensitive' : settings.sensitivity,
+        );
         if (reason) excluded[candidate.id] = reason;
     }
     sameSourceDuplicates(

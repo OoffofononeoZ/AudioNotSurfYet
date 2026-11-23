@@ -85,6 +85,16 @@ test('Editor real FT → six-role candidates → auxiliary audition → atomic a
         if (['warning', 'error'].includes(message.type())) logs.push(message.text());
     });
     const models = [...FT_MODELS, ...TRANSCRIPTION_MODELS];
+    const piano = JSON.parse(readFileSync('src/transcription/piano-artifacts.json', 'utf8'));
+    for (const asset of piano.transcription)
+        await page.route(
+            url => url.href === asset.url,
+            route =>
+                route.fulfill({
+                    path: path.resolve('artifacts/fixtures/transcription-models', asset.file),
+                    headers: { 'access-control-allow-origin': '*', 'content-type': 'application/octet-stream' },
+                }),
+        );
     for (const pattern of ['https://huggingface.co/**', 'https://raw.githubusercontent.com/spotify/basic-pitch/**'])
         await page.route(pattern, route => {
             const file = route.request().url().split('/').at(-1)!,
@@ -258,14 +268,17 @@ test('Editor real FT → six-role candidates → auxiliary audition → atomic a
     });
     await expect(page.getByTestId('transcription-apply')).toBeDisabled();
     expect((await records(page))[0]!.bundle.result.id).toBe(record.bundle.result.id);
-    for (const instrument of ['低音', '人声', '钢琴', '吉他', '其他音色'])
-        await page.getByRole('checkbox', { name: new RegExp(`^${instrument} Basic Pitch`) }).uncheck();
-    const encoderHash = '71f89f6aba1dd74bf2792a9b19f89b4a8ec438362e6429d9578ffd9ea2e5320f';
+    await page.getByRole('checkbox', { name: /^鼓 ADT_STR/ }).uncheck();
+    for (const instrument of ['低音', '人声', '吉他', '其他音色'])
+        await page
+            .getByRole('checkbox', { name: new RegExp(`^${instrument} (?:Basic Pitch|Onsets and Frames)`) })
+            .uncheck();
+    const separatorHash = piano.separation[0].sha256;
     await page.evaluate(async hash => {
         const url = '/src/processing/storage.ts';
         const { databasePut } = await import(url);
         await databasePut('models', hash, new Blob(['damaged']), new AbortController().signal);
-    }, encoderHash);
+    }, separatorHash);
     await page.getByTestId('transcription-start').click();
     await expect(page.getByTestId('editor-transcription')).toHaveAttribute('data-state', 'error', { timeout: 30000 });
     await expect(page.getByTestId('transcription-message')).toContainText('Model size mismatch');
@@ -302,4 +315,18 @@ test('Editor real FT → six-role candidates → auxiliary audition → atomic a
         contentType: 'application/json',
     });
     expect(issues).toEqual([]);
+    await page.evaluate(async hash => {
+        const url = '/src/processing/storage.ts';
+        await (await import(url)).databaseDelete('models', hash);
+    }, separatorHash);
+    await page.getByTestId('transcription-start').click();
+    await expect(page.getByTestId('editor-transcription')).toHaveAttribute('data-state', 'running');
+    await page.getByRole('link', { name: 'AUDIOSURF', exact: true }).click();
+    await chooseFiles(page, [path.resolve('tests/fixtures/audio/format-master.wav')]);
+    await page.getByTestId('next-track').click();
+    await page.getByTestId('header-editor-link').click();
+    await page.getByTestId('overwrite-conflicting-draft').click();
+    await expect(page.getByTestId('editor-ready')).toBeVisible();
+    await expect.poll(() => page.workers().filter(w => w.url().includes('transcription.worker')).length).toBe(0);
+    expect(await records(page)).toEqual([]);
 });

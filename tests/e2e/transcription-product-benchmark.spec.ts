@@ -113,7 +113,9 @@ test('cached real-song product drum analysis includes verification, DSP, review 
     await openEditorWorkspace(page, 'transcription');
     await expect(page.getByTestId('transcription-start')).toBeEnabled({ timeout: 60000 });
     for (const instrument of ['低音', '人声', '钢琴', '吉他', '其他音色'])
-        await page.getByRole('checkbox', { name: new RegExp(`^${instrument} Basic Pitch`) }).uncheck();
+        await page
+            .getByRole('checkbox', { name: new RegExp(`^${instrument} (?:Basic Pitch|Onsets and Frames)`) })
+            .uncheck();
     const stopSampler = await startSystemSampler();
     let memory;
     let elapsedMs = 0;

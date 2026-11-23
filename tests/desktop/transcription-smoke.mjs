@@ -1,4 +1,6 @@
 import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
+import { extractFile } from '@electron/asar';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -32,7 +34,16 @@ await build({
     platform: 'node',
     format: 'esm',
 });
-const { TRANSCRIPTION_MODELS } = await import(pathToFileURL(fixture));
+const { TRANSCRIPTION_MODELS, PIANO_ASSETS } = await import(pathToFileURL(fixture));
+const archive = path.join(runtime.root, 'resources', 'app.asar');
+for (const asset of PIANO_ASSETS.filter(asset => 'stem' in asset)) {
+    const bytes = extractFile(
+        archive,
+        path.join('renderer', 'processing-runtime', 'transcription', 'spleeter', asset.file),
+    );
+    assert.equal(bytes.length, asset.bytes);
+    assert.equal(createHash('sha256').update(bytes).digest('hex'), asset.sha256);
+}
 const write = (file, value) => fs.writeFile(file, JSON.stringify(value, null, 4) + '\n', 'utf8');
 await write(path.join(output, 'profile-copy.json'), profileCopy);
 const result = {
@@ -225,7 +236,7 @@ try {
     await expect(page.getByTestId('transcription-start')).toBeEnabled();
     const initialKeys = await databaseRows(page, 'processing-p1', 2, 'models', true);
     assert(
-        TRANSCRIPTION_MODELS.every(model => !initialKeys.includes(model.sha256)),
+        [...TRANSCRIPTION_MODELS, ...PIANO_ASSETS].every(model => !initialKeys.includes(model.sha256)),
         'Transcription cold-download case was already cached',
     );
     const first = await infer();
@@ -248,7 +259,7 @@ try {
     result.checks.nativeDiagnosticSave = 'passed';
     result.auxiliary = await auxiliaryFiles(first);
     const keys = await databaseRows(page, 'processing-p1', 2, 'models', true);
-    assert(TRANSCRIPTION_MODELS.every(model => keys.includes(model.sha256)));
+    assert([...TRANSCRIPTION_MODELS, ...PIANO_ASSETS].every(model => keys.includes(model.sha256)));
     result.checks.realModelsAndFiveRoles = 'passed';
     await page.getByTestId('transcription-listen-piano').click();
     await expect(page.locator('#music-bar-container')).toHaveAttribute('data-audition-source', 'auxiliary');
@@ -328,7 +339,9 @@ try {
     await workspace('transcription');
     await expect(page.getByTestId('editor-transcription')).toHaveAttribute('data-state', 'ready', { timeout: 60000 });
     for (const instrument of ['低音', '人声', '钢琴', '吉他', '其他音色'])
-        await page.getByRole('checkbox', { name: new RegExp(`^${instrument} Basic Pitch`) }).uncheck();
+        await page
+            .getByRole('checkbox', { name: new RegExp(`^${instrument} (?:Basic Pitch|Onsets and Frames)`) })
+            .uncheck();
     await page.evaluate(
         async hash => {
             const db = await new Promise((resolve, reject) => {

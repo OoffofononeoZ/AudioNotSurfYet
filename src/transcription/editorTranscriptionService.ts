@@ -11,7 +11,12 @@ import { databaseDelete, databaseGet } from '../processing/storage';
 import { TranscriptionController } from './controller';
 import { TranscriptionRepository, sameTranscriptionSource } from './resultRepository';
 import type { TranscriptionRepositoryPort } from './resultRepository';
-import { TRANSCRIPTION_CONFIG_HASH, TRANSCRIPTION_MODEL_HASH, TRANSCRIPTION_MODELS } from './modelManifest';
+import {
+    TRANSCRIPTION_CONFIG_HASH,
+    TRANSCRIPTION_MODEL_HASH,
+    TRANSCRIPTION_MODELS,
+    PIANO_ASSETS,
+} from './modelManifest';
 import { TRANSCRIPTION_ROLES } from './candidateTypes';
 import type { NoteInstrument, NoteThresholds, TranscriptionIdentity, TranscriptionRole } from './candidateTypes';
 import { correctCandidate } from './candidates';
@@ -277,14 +282,16 @@ export class EditorTranscriptionService {
             ids.add('adt-encoder');
             ids.add('adt-decoder');
         }
-        if (selected.some(role => role !== 'drums')) ids.add('basic-pitch');
-        if (selected.some(role => role === 'piano' || role === 'guitar')) ids.add('htdemucs-6s');
+        if (selected.some(role => role !== 'drums' && role !== 'piano')) ids.add('basic-pitch');
+        if (selected.includes('guitar')) ids.add('htdemucs-6s');
         let bytes = 0;
-        for (const model of TRANSCRIPTION_MODELS)
-            if (ids.has(model.id)) {
-                const cached = await databaseGet<Blob>('models', model.sha256);
-                if (!(cached instanceof Blob) || cached.size !== model.bytes) bytes += model.bytes;
-            }
+        for (const model of [
+            ...TRANSCRIPTION_MODELS.filter(item => ids.has(item.id)),
+            ...(selected.includes('piano') ? PIANO_ASSETS : []),
+        ]) {
+            const cached = await databaseGet<Blob>('models', model.sha256);
+            if (!(cached instanceof Blob) || cached.size !== model.bytes) bytes += model.bytes;
+        }
         if (!this.disposed && generation === this.generation && selected === this.state.selectedRoles)
             this.update({ missingModelBytes: bytes });
     }
@@ -611,7 +618,9 @@ export class EditorTranscriptionService {
                 if (kind === 'results') {
                     await this.repository.clearAll();
                     await this.examples?.clearAll();
-                } else for (const model of TRANSCRIPTION_MODELS) await databaseDelete('models', model.sha256);
+                } else
+                    for (const model of [...TRANSCRIPTION_MODELS, ...PIANO_ASSETS])
+                        await databaseDelete('models', model.sha256);
                 this.update({
                     status: 'idle',
                     message:

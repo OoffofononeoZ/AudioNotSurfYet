@@ -8,6 +8,7 @@
 
 | 文件 | 本地静态引用（最多显示 6 项） |
 | --- | --- |
+| [tests/transcription/drum-comparison.worker.ts](../../tests/transcription/drum-comparison.worker.ts) | [src/transcription/drumBatchModel.ts](../../src/transcription/drumBatchModel.ts)、[src/transcription/drumOptions.ts](../../src/transcription/drumOptions.ts)、[src/transcription/monoResampler.ts](../../src/transcription/monoResampler.ts) |
 | [tests/transcription/drum-gpu-guard.test.ts](../../tests/transcription/drum-gpu-guard.test.ts) | [src/transcription/drumGpuGuard.ts](../../src/transcription/drumGpuGuard.ts) |
 | [tests/transcription/drum-vocabulary.test.ts](../../tests/transcription/drum-vocabulary.test.ts) | [src/transcription/drumVocabulary.ts](../../src/transcription/drumVocabulary.ts) |
 | [tests/transcription/drum-windows.test.ts](../../tests/transcription/drum-windows.test.ts) | [src/transcription/drumBatchModel.ts](../../src/transcription/drumBatchModel.ts)、[src/transcription/drumTranscription.ts](../../src/transcription/drumTranscription.ts)、[src/transcription/drumWindows.ts](../../src/transcription/drumWindows.ts) |
@@ -26,6 +27,7 @@
 | [tests/transcription/optimized-benchmark.worker.ts](../../tests/transcription/optimized-benchmark.worker.ts) | [src/processing/sha256.ts](../../src/processing/sha256.ts)、[src/transcription/drumOptions.ts](../../src/transcription/drumOptions.ts)、[src/transcription/drumTranscription.ts](../../src/transcription/drumTranscription.ts) |
 | [tests/transcription/piano/compare.mjs](../../tests/transcription/piano/compare.mjs) | [tests/transcription/piano/score.mjs](../../tests/transcription/piano/score.mjs) |
 | [tests/transcription/piano/probe.worker.ts](../../tests/transcription/piano/probe.worker.ts) | [src/transcription/acousticIndex.ts](../../src/transcription/acousticIndex.ts)、[src/transcription/analysisOptions.ts](../../src/transcription/analysisOptions.ts)、[src/transcription/candidateAcoustics.ts](../../src/transcription/candidateAcoustics.ts)、[src/transcription/modelSession.ts](../../src/transcription/modelSession.ts)、[src/transcription/pitchModel.ts](../../src/transcription/pitchModel.ts) |
+| [tests/transcription/piano/review-pack.mjs](../../tests/transcription/piano/review-pack.mjs) | [tests/transcription/piano/score.mjs](../../tests/transcription/piano/score.mjs) |
 | [tests/transcription/piano/score.mjs](../../tests/transcription/piano/score.mjs) | — |
 | [tests/transcription/piano/score.test.mjs](../../tests/transcription/piano/score.test.mjs) | [tests/transcription/piano/score.mjs](../../tests/transcription/piano/score.mjs) |
 | [tests/transcription/piano/selection.mjs](../../tests/transcription/piano/selection.mjs) | — |

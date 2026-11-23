@@ -173,7 +173,9 @@ try {
     await workspace('transcription');
     await expect(page.getByTestId('transcription-start')).toBeEnabled({ timeout: 60000 });
     for (const instrument of ['低音', '人声', '钢琴', '吉他', '其他音色'])
-        await page.getByRole('checkbox', { name: new RegExp(`^${instrument} Basic Pitch`) }).uncheck();
+        await page
+            .getByRole('checkbox', { name: new RegExp(`^${instrument} (?:Basic Pitch|Onsets and Frames)`) })
+            .uncheck();
     const priorResultIds = (await databaseRows(page, 'editor-transcriptions', 1, 'results')).map(
         row => row.bundle.result.id,
     );

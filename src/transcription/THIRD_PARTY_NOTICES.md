@@ -1,6 +1,6 @@
 # Editor transcription model notices
 
-模型独立下载并缓存，不随源码提交。固定 revision、实际 bytes 和 SHA-256 见
+原始权重不随源码提交。五个钢琴分离模型随构建产物分发，其余模型按需下载并缓存。固定 revision、实际 bytes 和 SHA-256 见
 `model-artifacts.json`；下列说明是归因与许可边界，不是本项目质量验证。
 
 ## ADT_STR — CC BY-SA 4.0
@@ -60,6 +60,16 @@ https://huggingface.co/StemSplitio/htdemucs-6s-onnx/tree/49df9b6989cf2150840ea65
 and https://github.com/StemSplit/demucs-onnx
 
 The original and conversion licenses are MIT. The file is used unchanged; this
-auxiliary analysis retains only guitar and piano and does not replace existing FT
+auxiliary analysis retains the guitar row for the editor and does not replace existing FT
 stems. MIT text and shared ONNX Runtime attribution are preserved in
 `../processing/THIRD_PARTY_NOTICES.md`.
+
+## Spleeter 五轨钢琴分离
+
+Deezer Research 的 Romain Hennequin、Anis Khlif、Felix Voituret 和 Manuel Moussallam 发布五轨预训练权重，采用 MIT 许可。[原作者论文](https://joss.theoj.org/papers/10.21105/joss.02154.pdf)
+
+模型转换来自 Matthew Bae 的 `spleeter-5stems-onnx-v1`。转换发布者将原权重列为 MIT，转换工具采用 Apache-2.0。构建阶段按固定资产 ID 准备五个 FP16 ONNX 文件，Web/Electron 从随包资源读取并验证，只保留钢琴波形。完整 MIT 文本随包保存在 `licenses/Spleeter-LICENSE.txt`。归因及完整许可见[转换仓库](https://github.com/matthewbae/spleeter-onnx-models)和[Deezer MIT 许可](https://github.com/deezer/spleeter/blob/master/LICENSE)。
+
+## Magenta Onsets and Frames
+
+Copyright The Magenta Authors. 本地 ONNX 图重建自 Magenta.js 1.23.1 的钢琴转录网络。15 个 `onsets_frames_uni` 权重分片从作者服务器按需读取并原样校验，运行时作为 ONNX external data 使用。项目代码采用 Apache-2.0，许可全文见 `licenses/BasicPitch-LICENSE.txt`。官方 checkpoint 说明明确允许应用直接加载、下载到本地或自行托管这些权重，未为此 checkpoint 单列 SPDX 标识。[模型使用说明](https://magenta.tensorflow.org/oaf-js) · [官方权重目录及使用条件](https://github.com/magenta/magenta-js/blob/master/music/checkpoints/README.md)

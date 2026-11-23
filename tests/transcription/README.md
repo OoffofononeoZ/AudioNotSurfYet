@@ -9,6 +9,10 @@
 3. `node tests/transcription/piano/compare.mjs dev` 和 `test` 使用真实默认筛选和 V2 工程应用函数。起音容差 50 ms，同音高一对一匹配；曲目等权。覆盖区间取并集，无钢琴段以每分钟误标计数，电钢琴另报。评分器回归用 `node --test tests/transcription/piano/score.test.mjs`。
 4. 调参阶段普通转录的两条入围路线为五轨独立钢琴的 distinct 解码／conservative 筛选，以及 FT other 的相同配置加音色分类。基线默认钢琴 F1 为 0.158，两个入围配置分别为 0.302 和 0.635。干净轨对照仅用来定位误差。钢琴专用模型另用 `specialist.mjs` 比较三种相同输入上的原始音符。
 
+原模型对照从 `@magenta/music@1.23.1` 及官方 `onsets_frames_uni` checkpoint 生成。将包解压到本机评测目录的 `tools/magenta/package`，将权重清单、分片放在上一级。运行 `node tests/transcription/piano/specialist.mjs dev --parity` 保存 PCM 对应的 mel、概率和音符。Python 评测环境中的 `oaf_parity.py` 用同一清单构图并准备 ORT external data，`spleeter_parity.py` 将十一首曲目的 ONNX 分离结果与原始 TensorFlow 波形对照。Web 产品仅使用 ONNX Runtime。
+
+设置 `PIANO_CORPUS` 后运行 `npx playwright test piano-onnx.spec.ts --project=chrome --project=edge --workers=1`，从实际混音验证双声道分离，再从冻结钢琴 PCM 验证转录数值和音符。以 `PIANO_RUN=onnx-final` 跑完整编辑器测试后，`node tests/transcription/piano/review-pack.mjs onnx-final` 生成逐曲 CSV、质量汇总、带乐谱／前后标记的 V2 工程，以及改善最大和退步最大的四秒片段。完整 BWV 846 的耗时测量用 `corpus.py --performance-only` 指定独立输出目录；与封存片段共用乐谱，不纳入质量统计。
+
 本目录验证 DEC-075 的固定模型、预处理、鼓自定义词表、音符起止和后续 Editor 闭环。完整任务边界见 [契约](../../docs/architecture/processing/editor-auto-marking.md)。新增质量仍须 owner 试听复核；模型可运行不等于识别质量通过。
 
 ## 命令与资产
@@ -20,7 +24,7 @@ node node_modules/vitest/vitest.mjs run tests/transcription
 npx playwright test tests/e2e/editor-transcription.spec.ts tests/e2e/transcription-models.spec.ts tests/e2e/transcription-quality.spec.ts tests/e2e/audition-long.spec.ts --workers=1
 ```
 
-下载器只使用 [固定模型表](../../src/transcription/model-artifacts.json) 中四项公开 URL，验证实际 bytes／SHA-256；Basic Pitch 另核对官方 Git blob。文件位于忽略的 `artifacts/fixtures/transcription-models/`，不提交权重。产品模型仍通过固定 HTTPS URL 下载，dev-only fixture plugin 仅暴露 manifest 中的文件名，不提供任意目录读取。
+下载器使用[基础模型表](../../src/transcription/model-artifacts.json)中四项和[钢琴清单](../../src/transcription/piano-artifacts.json)中二十项固定文件，验证实际 bytes／SHA-256；Basic Pitch 另核对官方 Git blob。文件位于忽略的 `artifacts/fixtures/transcription-models/`，不提交权重。构建时校验五个 Spleeter 文件并写入同源静态资源；其余产品模型通过固定 HTTPS URL 下载，dev-only fixture plugin 仅暴露 manifest 中的文件名，不提供任意目录读取。
 
 `npm run dev` / `build` 的现有 processing assets 准备流程提供同版 ORT WASM／JSEP 资产。模型归因、许可与改编记录见 [notices](../../src/transcription/THIRD_PARTY_NOTICES.md)。不安装或执行 Python、训练器或模型转换程序。
 

@@ -167,6 +167,6 @@ Analyzer 原曲运行态由 `activeFeatureQueue` 管理最多四项 FIFO，顶�
 
 `AudioEngine`仍是唯一AudioContext、主gain/analyser与时钟所有者。`ChunkedAudition`只拥有分轨gain、四秒buffer、八秒预调度和读取任务；FT/辅助文件由`stemAuditionSource`租约有界读取，暂停、换歌、离页和清理均等待读取释放。播放快照包含原曲/FT/辅助来源与buffering状态；准备期间后发的暂停和seek优先。
 
-`MainLayout`提供共享`EditorProcessingGate`、`EditorSeparationService`和`EditorTranscriptionService`。FT切换/重跑/清理先释放自动标记消费者；一个处理槽位串行拥有FT或转录Worker。`src/transcription/`将模型manifest/许可、频谱与重采样、ADT_STR解码、Basic Pitch音符提取、六轨辅助OPFS输出、Worker/controller、候选与V1原子应用分别归属独立模块。session按阶段释放；六轨只保留guitar/piano，不转写FT other。
+`MainLayout`提供共享`EditorProcessingGate`、`EditorSeparationService`和`EditorTranscriptionService`。FT切换/重跑/清理先释放自动标记消费者；一个处理槽位串行拥有FT或转录Worker。`src/transcription/`将模型manifest/许可、频谱与重采样、ADT_STR解码、Basic Pitch音符提取、六轨吉他和五轨钢琴的辅助OPFS输出、Onsets and Frames钢琴转录、Worker/controller、候选与V1原子应用分别归属独立模块。session按阶段释放；吉他保留六轨的 guitar，钢琴独立使用 Spleeter。FT other 继续生成 Basic Pitch 音符和主旋律候选。
 
 `TranscriptionRepository`使用独立`editor-transcriptions` IndexedDB与`transcription-UUID` OPFS目录，保存候选修正、逐乐器分界、辅助PCM/WAV、完整来源与校验清单。修正不重新推理；显式应用创建确定ID的新point/range轨，工程格式不变。候选来源继续在独立缓存中保存，V1工程不承载新模型字段。三个Editor页签复用原transport；Canvas预览与分页候选表由组件展示，`.app-scrollbar`归候选表所有。质量与实际验证范围见[当前记录](../quality/processing/editor-auto-marking-evidence.md)。

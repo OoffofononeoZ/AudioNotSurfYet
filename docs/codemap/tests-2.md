@@ -72,6 +72,7 @@
 | [tests/e2e/p1-pipeline.spec.ts](../../tests/e2e/p1-pipeline.spec.ts) | [tests/processing/harness.ts](../../tests/processing/harness.ts) |
 | [tests/e2e/p1-runtime.probe.ts](../../tests/e2e/p1-runtime.probe.ts) | — |
 | [tests/e2e/p1-timing.spec.ts](../../tests/e2e/p1-timing.spec.ts) | [tests/processing/harness.ts](../../tests/processing/harness.ts)、[tests/processing/persistentFixture.ts](../../tests/processing/persistentFixture.ts) |
+| [tests/e2e/piano-onnx.spec.ts](../../tests/e2e/piano-onnx.spec.ts) | — |
 | [tests/e2e/piano-product.spec.ts](../../tests/e2e/piano-product.spec.ts) | [src/processing/modelManifest.ts](../../src/processing/modelManifest.ts)、[src/transcription/resultRepository.ts](../../src/transcription/resultRepository.ts)、[tests/processing/persistentFixture.ts](../../tests/processing/persistentFixture.ts)、[tests/processing/systemSampler.ts](../../tests/processing/systemSampler.ts)、[tests/support/editor-workspaces.ts](../../tests/support/editor-workspaces.ts)、[tests/support/file-picker.ts](../../tests/support/file-picker.ts) |
 | [tests/e2e/piano-stems.spec.ts](../../tests/e2e/piano-stems.spec.ts) | — |
 | [tests/e2e/playback-keyboard.spec.ts](../../tests/e2e/playback-keyboard.spec.ts) | [tests/support/file-picker.ts](../../tests/support/file-picker.ts)、[tests/support/visualizer-output-sync.ts](../../tests/support/visualizer-output-sync.ts) |
@@ -107,4 +108,3 @@
 | [tests/e2e/visualizer-lyric-host.spec.ts](../../tests/e2e/visualizer-lyric-host.spec.ts) | — |
 | [tests/e2e/visualizer-lyrics.spec.ts](../../tests/e2e/visualizer-lyrics.spec.ts) | [src/visualizer/compositionTypes.ts](../../src/visualizer/compositionTypes.ts)、[tests/support/file-picker.ts](../../tests/support/file-picker.ts)、[tests/support/project-actions.ts](../../tests/support/project-actions.ts)、[tests/support/visualizer-assets.mjs](../../tests/support/visualizer-assets.mjs) |
 | [tests/e2e/visualizer-offline-core.spec.ts](../../tests/e2e/visualizer-offline-core.spec.ts) | — |
-| [tests/e2e/visualizer-offline-long.spec.ts](../../tests/e2e/visualizer-offline-long.spec.ts) | [src/visualizer/compositionModel.ts](../../src/visualizer/compositionModel.ts)、[src/visualizer/compositionTypes.ts](../../src/visualizer/compositionTypes.ts)、[src/visualizer/elementRegistry.ts](../../src/visualizer/elementRegistry.ts)、[tests/processing/systemSampler.ts](../../tests/processing/systemSampler.ts)、[tests/setup-visualizer-resources.ts](../../tests/setup-visualizer-resources.ts)、[tests/support/file-picker.ts](../../tests/support/file-picker.ts)、另 1 项，按需核对源码 |

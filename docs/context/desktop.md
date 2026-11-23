@@ -13,13 +13,15 @@
 
 ## 架构合同
 
+钢琴独立分轨的 Windows ASAR 专项 `transcription-233939bf-a6d3-49ba-a791-b8ad7cca2e05` 校验了包内五个模型的实际字节，完成首次权重下载、六角色推断、钢琴试听、应用、离线恢复与重算、取消释放、缓存损坏保护和人工标记保留。使用六秒夹具，文件保存位置由测试提供。曲目质量另见[钢琴配对评测](../architecture/processing/editor-auto-marking.md)。
+
 共享领域 → 平台端口 → Web 或 Electron 实现；不复制两套业务代码。
 
 - `src/platform/` 集中共享端口与双端适配，入口注入实现；组件/领域不导入 Node/Electron API，也不各自探测宿主。
 - `electron/` 承担主进程、preload、原生文件授权及生命周期。主进程与 preload 分别构建，preload 为单文件 CommonJS；Node/Electron 能力不进入网页依赖图。
 - 开发模式连接 Vite，安装版通过固定 `app://audiosurf/` 加载本地网页产物。注册标准、安全、支持 Fetch 的协议；history 页面使用 SPA fallback，缺失静态文件真实报错，正确提供 Worker/WASM/runtime MIME。
 - 保持 `nodeIntegration: false`、`contextIsolation: true`、`sandbox: true`，子框架/Worker 无 Node 集成。IPC 只公开具体功能，校验窗口/frame/来源/参数。DEC-109 明确批准宿主 `script-src` 增加 `blob:`，使 Worker 动态导入算法模块通过继承策略；宿主也获得执行 blob 模块的能力。算法 iframe 的 opaque origin、nonce/blob 脚本和 `connect-src 'none'` 保持，其他隔离与权限不变。
-- 模型连接沿用固定 Hugging Face/CDN 来源；DEC-110 另批准宿主 connect-src 中的 Basic Pitch 单文件 URL（固定 revision/路径），不放开整个 GitHub origin。其他 revision/文件路径仍拒绝；算法子层依然禁止网络。模型完整 bytes/hash 校验、后端及许可不变。
+- 钢琴的五个 Spleeter 文件随应用提供，固定 SHA-256 共 98,311,836 bytes；Magenta 的十五个固定权重 URL 按需下载，共 62,540,992 bytes。共享 ONNX 图和两个阶段均在 Worker 本机运行。其他模型连接沿用固定 Hugging Face/CDN 来源；DEC-110 另批准宿主 connect-src 中的 Basic Pitch 单文件 URL（固定 revision/路径），不放开整个 GitHub origin。其他 revision/文件路径仍拒绝；算法子层依然禁止网络。模型完整 bytes/hash 校验、后端及许可不变。
 - 音频来源和目录采用平台引用与端口操作；浏览器句柄仅由 Web 实现持有。主进程保存用户明确选择的路径与授权，renderer 使用不透明引用；不伪造浏览器句柄、不把含方法对象跨 IPC 持久化。
 - 大文件流式读取、分块写入并等待背压；失败/取消不覆盖已有有效文件，临时文件按所有者清理。资源库加载只读；显式预设导出仅新增唯一预设目录；壁纸只写入本次新建目录。
 - 单文件保存的异常恢复只由主进程日志授权，记录确认过的临时文件路径、父目录/文件身份、stat 和增量 SHA-256。userData 下 `native-save-journal` 使用两个 V1/checksum/sequence 槽交替写入并 sync；不增加独立元数据临时文件。重启只检查记录中的精确路径，全部核对后逐个 unlink，不扫描选定目录，不接触已发布目标；正常提交/取消清除记录。写入中未确认 bytes、登记前残留、外部改动、链接替换或无法核对者保留；损坏/保留通过原生提示报告。没有有效日志槽时拒绝新增单文件保存，避免静默失去清理依据；此机制不宣称断电恢复保证。

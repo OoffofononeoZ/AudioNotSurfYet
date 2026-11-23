@@ -10,6 +10,10 @@ import { FT_MODELS } from '../../src/processing/modelManifest';
 import { startSystemSampler } from '../processing/systemSampler';
 
 const corpus = process.env.PIANO_CORPUS;
+const piano = JSON.parse(readFileSync('src/transcription/piano-artifacts.json', 'utf8')) as Record<
+    'separation' | 'transcription',
+    { file: string; sha256: string }[]
+>;
 const manifest: { models: { file: string; sha256: string }[] } = JSON.parse(
     readFileSync('src/transcription/model-artifacts.json', 'utf8'),
 );
@@ -30,7 +34,7 @@ for (const song of songs) {
         test.setTimeout(1200000);
         const directory = path.resolve(
             'artifacts/evals/piano/product',
-            process.env.PIANO_RUN ?? 'baseline',
+            process.env.PIANO_RUN ?? 'onnx-final',
             info.project.name,
             song.song,
         );
@@ -52,6 +56,11 @@ for (const song of songs) {
             [
                 ...FT_MODELS.map(m => ({ path: '/p1-models/' + m.file, sha256: m.sha256 })),
                 ...manifest.models.map(m => ({ path: '/transcription-models/' + m.file, sha256: m.sha256 })),
+                ...piano.separation.map(m => ({
+                    path: '/processing-runtime/transcription/spleeter/' + m.file,
+                    sha256: m.sha256,
+                })),
+                ...piano.transcription.map(m => ({ path: '/transcription-models/' + m.file, sha256: m.sha256 })),
             ],
         );
         await chooseFiles(page, [path.resolve(corpus!, song.split, song.song, 'mix.wav')]);
@@ -62,6 +71,12 @@ for (const song of songs) {
         await page.getByTestId('editor-separate-start').click();
         await awaitAnalysis(page, 'editor-separation', 'editor-separation-message');
         await openEditorWorkspace(page, 'transcription');
+        if (song.split === 'performance') {
+            for (const label of ['鼓', '低音', '人声', '吉他', '其他音色'])
+                await page
+                    .getByRole('checkbox', { name: new RegExp('^' + label + ' (ADT_STR|Basic Pitch)') })
+                    .uncheck();
+        }
         const stop = await startSystemSampler();
         const started = Date.now();
         try {

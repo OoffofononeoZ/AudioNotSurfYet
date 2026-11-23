@@ -27,7 +27,7 @@ export interface CandidateSource {
     resultId: string;
     inputRole: TranscriptionRole;
     artifactId: string;
-    model: 'adt-str' | 'basic-pitch';
+    model: 'adt-str' | 'basic-pitch' | 'onsets-frames';
 }
 interface CandidateBase {
     id: string;

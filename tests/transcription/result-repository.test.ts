@@ -8,11 +8,7 @@ import 'fake-indexeddb/auto';
 import { TranscriptionRepository } from '../../src/transcription/resultRepository';
 import type { TranscriptionRecord } from '../../src/transcription/resultRepository';
 import type { TranscriptionBundle } from '../../src/transcription/workerProtocol';
-import {
-    TRANSCRIPTION_CONFIG_HASH,
-    TRANSCRIPTION_MODEL_HASH,
-    transcriptionModel,
-} from '../../src/transcription/modelManifest';
+import { TRANSCRIPTION_CONFIG_HASH, TRANSCRIPTION_MODEL_HASH } from '../../src/transcription/modelManifest';
 import { ORT_VERSION } from '../../src/processing/modelManifest';
 import runtimeManifest from '../../src/processing/runtime-manifest.json';
 import { hashBytes } from '../../src/processing/sha256';
@@ -136,8 +132,7 @@ function fixture(): TranscriptionBundle {
                 modelManifestHash: identity.modelManifestHash,
                 runtimeManifestHash: runtimeHash,
                 runtimeVersion: ORT_VERSION,
-                backend: 'webgpu',
-                model: transcriptionModel('htdemucs-6s'),
+                models: { guitar: 'htdemucs-6s-webgpu', piano: 'spleeter-5stems-wasm' },
             },
             timings: { sourceMs: 1, runtimeMs: 1, modelMs: 1, inputMs: 1, inferenceMs: 1, persistMs: 1, totalMs: 6 },
         },
@@ -180,6 +175,13 @@ it('restores checksummed auxiliary files and edits with the same source despite 
     expect(restored?.bundle.result.candidates[0]?.deleted).toBe(true);
     expect(await repository.restore({ ...bundle.result.identity, pcmHash: 'f'.repeat(64) }, signal())).toBeNull();
 });
+it('refuses to publish piano audio labelled with the guitar separator', async () => {
+    const bundle = fixture();
+    bundle.auxiliary!.provenance.models.piano = 'htdemucs-6s-webgpu';
+    await expect(new TranscriptionRepository().publish(bundle, {}, signal(), 1e9)).rejects.toMatchObject({
+        code: 'result-invalid',
+    });
+});
 it.each(['missing', 'bytes', 'candidate', 'model', 'threshold'])(
     'rejects %s damage with no successful cache hit',
     async damage => {
@@ -195,7 +197,7 @@ it.each(['missing', 'bytes', 'candidate', 'model', 'threshold'])(
         } else
             await mutate(record => {
                 if (damage === 'candidate') record.bundle.result.candidates[0]!.startSeconds = 0.3;
-                else if (damage === 'model') record.bundle.auxiliary!.provenance.model.sha256 = 'f'.repeat(64);
+                else if (damage === 'model') record.bundle.auxiliary!.provenance.models.piano = 'htdemucs-6s-webgpu';
                 else record.thresholds.piano = -1;
             });
         await expect(repository.restore(bundle.result.identity, signal())).rejects.toMatchObject({

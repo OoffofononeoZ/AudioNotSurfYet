@@ -27,7 +27,12 @@
                         <span
                             ><strong>{{ INSTRUMENT_LABELS[role] }}</strong
                             ><small
-                                >{{ role === 'drums' ? 'ADT_STR' : 'Basic Pitch'
+                                >{{
+                                    role === 'drums'
+                                        ? 'ADT_STR'
+                                        : role === 'piano'
+                                          ? 'Onsets and Frames'
+                                          : 'Basic Pitch'
                                 }}{{ role === 'piano' || role === 'guitar' ? ' · 辅助分离' : ' · FT'
                                 }}{{ role === 'other' ? ' · 主旋律候选' : '' }}</small
                             ></span

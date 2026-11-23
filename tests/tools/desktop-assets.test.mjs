@@ -6,8 +6,12 @@ import { copyDesktopPublicAssets } from '../../scripts/lib/desktop-assets.mjs';
 import { fixture, write } from './fixture.mjs';
 
 test('desktop staging excludes ignored personal media, diagnostics and undeclared runtime files', async t => {
+    const piano = JSON.parse(
+        await fs.readFile(new URL('../../src/transcription/piano-artifacts.json', import.meta.url), 'utf8'),
+    );
     const root = fixture(t, {
         'src/processing/runtime-manifest.json': JSON.stringify({ assets: [{ file: 'ort.test.wasm' }] }),
+        'src/transcription/piano-artifacts.json': JSON.stringify(piano),
         'public/audios/personal.wav': 'private audio',
         'public/test_audio/fixture.wav': 'test audio',
         'public/processing-probe/graph.onnx': 'diagnostic model',
@@ -24,6 +28,9 @@ test('desktop staging excludes ignored personal media, diagnostics and undeclare
         'processing-runtime/THIRD_PARTY_NOTICES.md',
         'processing-runtime/transcription/THIRD_PARTY_NOTICES.md',
         'processing-runtime/transcription/model-artifacts.json',
+        'processing-runtime/transcription/piano-artifacts.json',
+        'processing-runtime/transcription/licenses/Spleeter-LICENSE.txt',
+        ...piano.separation.map(asset => 'processing-runtime/transcription/spleeter/' + asset.file),
         'processing-runtime/transcription/licenses/BasicPitch-LICENSE.txt',
         'processing-runtime/transcription/licenses/ComingUndone-LICENSE.txt',
         'wallpaper-runtime/runtime.js',
