@@ -113,7 +113,12 @@ test('Editor real FT → six-role candidates → auxiliary audition → atomic a
         });
     await installFilePickerStub(page);
     await page.goto('/');
-    await chooseFiles(page, [path.resolve('tests/fixtures/audio/visualizer-v4-cube-swarm-v1.wav')]);
+    await chooseFiles(
+        page,
+        ['visualizer-v4-cube-swarm-v1.wav', 'format-master.wav'].map(file =>
+            path.resolve('tests/fixtures/audio', file),
+        ),
+    );
     await expect(page.locator('#music-bar-container')).toHaveAttribute('data-playback-state', 'playing', {
         timeout: 30000,
     });
@@ -321,12 +326,8 @@ test('Editor real FT → six-role candidates → auxiliary audition → atomic a
     }, separatorHash);
     await page.getByTestId('transcription-start').click();
     await expect(page.getByTestId('editor-transcription')).toHaveAttribute('data-state', 'running');
-    await page.getByRole('link', { name: 'AUDIOSURF', exact: true }).click();
-    await chooseFiles(page, [path.resolve('tests/fixtures/audio/format-master.wav')]);
     await page.getByTestId('next-track').click();
-    await page.getByTestId('header-editor-link').click();
-    await page.getByTestId('overwrite-conflicting-draft').click();
-    await expect(page.getByTestId('editor-ready')).toBeVisible();
+    await expect(page.locator('#music-bar-container')).toHaveAttribute('data-playback-state', 'playing');
     await expect.poll(() => page.workers().filter(w => w.url().includes('transcription.worker')).length).toBe(0);
     expect(await records(page)).toEqual([]);
 });

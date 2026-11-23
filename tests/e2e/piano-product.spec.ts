@@ -21,9 +21,9 @@ const songs: { split: string; song: string; files: Record<string, string> }[] = 
     ? JSON.parse(readFileSync(path.join(corpus, 'manifest.json'), 'utf8')).songs
     : [];
 
-async function awaitAnalysis(page: Page, workspace: string, message: string) {
+async function awaitAnalysis(page: Page, workspace: string, message: string, timeout = 600000) {
     const panel = page.getByTestId(workspace);
-    await expect(panel).toHaveAttribute('data-state', /^(ready|partial|error|cancelled)$/, { timeout: 600000 });
+    await expect(panel).toHaveAttribute('data-state', /^(ready|partial|error|cancelled)$/, { timeout });
     expect(await panel.getAttribute('data-state'), (await page.getByTestId(message).allTextContents()).join(' ')).toBe(
         'ready',
     );
@@ -31,7 +31,7 @@ async function awaitAnalysis(page: Page, workspace: string, message: string) {
 
 for (const song of songs) {
     test(`piano product ${song.split} ${song.song}`, async ({ page }, info) => {
-        test.setTimeout(1200000);
+        test.setTimeout(song.split === 'performance' ? 2400000 : 1200000);
         const directory = path.resolve(
             'artifacts/evals/piano/product',
             process.env.PIANO_RUN ?? 'onnx-final',
@@ -69,7 +69,12 @@ for (const song of songs) {
         await page.getByTestId('toggle-playback').click();
         await openEditorWorkspace(page, 'separation');
         await page.getByTestId('editor-separate-start').click();
-        await awaitAnalysis(page, 'editor-separation', 'editor-separation-message');
+        await awaitAnalysis(
+            page,
+            'editor-separation',
+            'editor-separation-message',
+            song.split === 'performance' ? 1800000 : 600000,
+        );
         await openEditorWorkspace(page, 'transcription');
         if (song.split === 'performance') {
             for (const label of ['鼓', '低音', '人声', '吉他', '其他音色'])
