@@ -54,14 +54,14 @@ def composition(seed, index):
     return piano, [guitar, synth, electric], 15.5, [[9.3, 12.0]], [[12.35, 15.5]]
 
 
-def bach(path):
+def bach(path, full=False):
     if digest(path) != BACH_SHA:
         raise ValueError("Public MIDI identity mismatch")
     score = midi.PrettyMIDI(str(path))
     piano = midi.Instrument(0, name="Acoustic grand")
     for track in score.instruments:
-        piano.notes.extend(note for note in track.notes if note.end < 18)
-    return piano, [], 19, [], []
+        piano.notes.extend(note for note in track.notes if full or note.end < 18)
+    return piano, [], (score.get_end_time()+1 if full else 19), [], []
 
 
 def render(tracks, name, frames, args):
@@ -109,10 +109,15 @@ def main():
     parser.add_argument("--fluidsynth", type=Path, required=True)
     parser.add_argument("--bank", type=Path, required=True)
     parser.add_argument("--bach", type=Path, required=True)
+    parser.add_argument("--performance-only",action="store_true",
+                        help="Render full BWV 846 in a separate corpus, outside selection scores.")
     args = parser.parse_args()
-    songs = [write_song(args, f"ensemble-{seed}", split, composition(seed, index))
-             for split, seeds in SPLITS.items() for index, seed in enumerate(seeds)]
-    songs.append(write_song(args, "bach-bwv846", "test", bach(args.bach)))
+    if args.performance_only:
+        songs=[write_song(args,"bach-bwv846-full","performance",bach(args.bach,full=True))]
+    else:
+        songs = [write_song(args, f"ensemble-{seed}", split, composition(seed, index))
+                 for split, seeds in SPLITS.items() for index, seed in enumerate(seeds)]
+        songs.append(write_song(args, "bach-bwv846", "test", bach(args.bach)))
     data = dict(sampleRate=RATE, bankSha256=digest(args.bank), publicMidi=dict(url=BACH_URL, sha256=BACH_SHA,
                 credit="BWV 846, J. S. Bach; Mutopia edition by Tobias Erbsland, public domain"), songs=songs)
     (args.out / "manifest.json").write_text(json.dumps(data, indent=2), encoding="utf-8")

@@ -112,3 +112,22 @@ export function assessPianoSong(song, result, review, project) {
         contributingIds: pianoMarkers.map(m => m.rawIds),
     };
 }
+
+export function summarise(rows) {
+    const mean = items => items.reduce((sum, x) => sum + x, 0) / items.length;
+    const sum = fn => rows.reduce((total, r) => total + fn(r), 0);
+    const minutes = sum(r => r.negative.minutes);
+    return {
+        f1: mean(rows.map(r => r.selected.f1)),
+        markerF1: mean(rows.map(r => r.markerOnsets.f1)),
+        precision: mean(rows.map(r => r.selected.precision ?? 0)),
+        recall: mean(rows.map(r => r.selected.recall)),
+        noPianoPerMinute: minutes ? sum(r => r.negative.count) / minutes : null,
+        negativeCount: sum(r => r.negative.count),
+        negativeSeconds: minutes * 60,
+        electricCount: sum(r => r.electric.count),
+        electricSeconds: sum(r => r.electric.minutes) * 60,
+        leakedSeconds: sum(r => r.activity.extraSeconds),
+        missedSeconds: sum(r => r.activity.missedSeconds),
+    };
+}

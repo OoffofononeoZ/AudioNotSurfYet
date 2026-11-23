@@ -1,7 +1,7 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { createServer } from 'vite';
-import { assessPianoSong } from './score.mjs';
+import { assessPianoSong, summarise } from './score.mjs';
 
 const root = path.resolve('artifacts/evals/piano');
 const read = async file => JSON.parse(await fs.readFile(file, 'utf8'));
@@ -39,19 +39,6 @@ async function otherTraining(heldOut) {
         }
     }
     return { positive: prototype(positive), negative: prototype(negative) };
-}
-function summarise(rows) {
-    const sum = fn => rows.reduce((total, r) => total + fn(r), 0);
-    const minutes = sum(r => r.negative.minutes);
-    return {
-        f1: mean(rows.map(r => r.selected.f1)),
-        markerF1: mean(rows.map(r => r.markerOnsets.f1)),
-        precision: mean(rows.map(r => r.selected.precision ?? 0)),
-        recall: mean(rows.map(r => r.selected.recall)),
-        noPianoPerMinute: minutes ? sum(r => r.negative.count) / minutes : null,
-        leakedSeconds: sum(r => r.activity.extraSeconds),
-        missedSeconds: sum(r => r.activity.missedSeconds),
-    };
 }
 
 const server = await createServer({
@@ -124,6 +111,26 @@ try {
                 for (const sensitivity of ['conservative', 'balanced', 'sensitive']) {
                     const derived = deriveCandidateReview(result, { ...record.review, sensitivity }, record.thresholds);
                     const applied = derived.markers.length ? applySoundMarkers(blank, result, derived) : blank;
+                    if (split === 'test' && input === 'spleeterSpecialist' && sensitivity === 'sensitive') {
+                        const folder = path.join(root, 'experiments', 'spleeter-oaf', song.song);
+                        await fs.mkdir(folder, { recursive: true });
+                        const notes = result.candidates.filter(
+                            c => c.instrument === 'piano' && derived.selectedIds.includes(c.id),
+                        );
+                        await fs.writeFile(
+                            path.join(folder, 'review.json'),
+                            JSON.stringify({
+                                source: 'Local Spleeter five-stem PCM + Magenta Onsets and Frames; simulated editor review',
+                                report: assessPianoSong(song, result, derived, applied),
+                                notes: notes.map(n => ({
+                                    pitch: n.pitch,
+                                    startSeconds: n.startSeconds,
+                                    endSeconds: n.endSeconds,
+                                })),
+                                project: applied,
+                            }),
+                        );
+                    }
                     // Only piano lanes are scored. Other instruments keep their saved default
                     // in the product; alternate sensitivities here are treatment probes.
                     add([input, decoding.name, sensitivity].join('-'), assessPianoSong(song, result, derived, applied));
