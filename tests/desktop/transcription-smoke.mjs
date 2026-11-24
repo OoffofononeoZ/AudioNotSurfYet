@@ -1,3 +1,8 @@
+import {
+    exerciseAppliedTimeline,
+    exerciseCandidateTimeline,
+    exerciseTimelineTrackChange,
+} from '../support/candidate-timeline-flow.mjs';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { extractFile } from '@electron/asar';
@@ -7,21 +12,28 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { build } from 'esbuild';
 import { _electron, expect } from '@playwright/test';
 import { createNativeRun, copyNativeTree, cleanupNativeTree } from '../../scripts/lib/desktop-native-runtime.mjs';
-import { verifiedFtProfile, databaseRows } from './processing-support.mjs';
-import { installDialogFixture, queueSave } from './dialog-fixture.mjs';
+import { verifiedFtProfile, verifiedTranscriptionProfile, databaseRows } from './processing-support.mjs';
+import { installDialogFixture, queueOpen, queueSave } from './dialog-fixture.mjs';
 import { exerciseStoredSoundExamples, storedExampleProfiles } from '../support/sound-example-flow.mjs';
 
 const root = fileURLToPath(new URL('../../', import.meta.url));
-const flag = process.argv.indexOf('--profile-from');
-assert(flag !== -1, 'Pass --profile-from with a prior cold FT result');
-const ft = await verifiedFtProfile(root, process.argv[flag + 1]);
+const timelineOnly = process.argv.includes('--timeline-from');
+const flag = process.argv.indexOf(timelineOnly ? '--timeline-from' : '--profile-from');
+assert(
+    flag !== -1,
+    'Pass --profile-from with a cold FT result or --timeline-from with a completed transcription result',
+);
+const fixtureProfile = await (timelineOnly ? verifiedTranscriptionProfile : verifiedFtProfile)(
+    root,
+    process.argv[flag + 1],
+);
 const native = await createNativeRun('transcription');
 const output = path.join(root, 'artifacts/desktop/transcription', path.basename(native.directory));
 await fs.mkdir(output, { recursive: true });
 console.log(`Desktop transcription: ${output}`);
 assert.equal(await fs.realpath(native.profile), path.join(native.directory, 'profile'));
 await fs.rmdir(native.profile); // Only the empty directory just created by createNativeRun.
-const profileCopy = await copyNativeTree(ft.profile, native.profile);
+const profileCopy = await copyNativeTree(fixtureProfile.profile, native.profile);
 const runtime = await copyNativeTree(
     path.join(root, 'artifacts/desktop/packages/win-unpacked'),
     path.join(native.directory, 'runtime'),
@@ -49,7 +61,7 @@ await write(path.join(output, 'profile-copy.json'), profileCopy);
 const result = {
     status: 'running',
     nativeDirectory: native.directory,
-    profileFrom: ft.sourceResult,
+    profileFrom: fixtureProfile.sourceResult,
     checks: {},
     requests: [],
     blockedRequests: [],
@@ -218,7 +230,7 @@ async function auxiliaryFiles(record) {
     return files;
 }
 
-try {
+async function verifyInference() {
     await launch();
     await workspace('separation');
     await expect(page.getByTestId('editor-separation-saved')).toHaveText('已恢复本地结果', { timeout: 60000 });
@@ -374,6 +386,31 @@ try {
     assert.deepEqual(await rows(), []);
     assert.deepEqual((await exported()).lanes, applied.lanes);
     result.checks.corruptionFailureAndExplicitClearPreserveProject = 'passed';
+}
+
+async function verifyCachedTimeline() {
+    await launch(true);
+    await workspace('transcription');
+    await expect(page.getByTestId('editor-transcription')).toHaveAttribute('data-state', 'ready', { timeout: 60000 });
+    await queueOpen(app, [path.join(root, 'tests/fixtures/audio/format-master.wav')]);
+    await page.getByTestId('import-audio').click();
+    await page.getByTestId('transcription-review-view').selectOption('notes');
+    await page.getByTestId('transcription-sensitivity').selectOption('sensitive');
+    const before = await exported();
+    assert(before.lanes.some(lane => lane.events.length));
+    const candidates = (await latest()).bundle.result;
+    await exerciseCandidateTimeline(page);
+    await page.getByTestId('transcription-review-view').selectOption('timbres');
+    await exerciseAppliedTimeline(page);
+    assert.deepEqual((await latest()).bundle.result, candidates);
+    assert.deepEqual(await exported(), before);
+    await exerciseTimelineTrackChange(page);
+    result.checks.candidateTimelineAndTrackChange = 'passed';
+}
+
+try {
+    if (timelineOnly) await verifyCachedTimeline();
+    else await verifyInference();
     assert.deepEqual(errors, []);
     result.status = 'passed';
 } catch (error) {
@@ -395,7 +432,7 @@ try {
     result.pageErrors = errors;
     result.profile = native.profile;
     result.limitations = [
-        'OS save chooser values substituted',
+        'OS file chooser responses substituted',
         'Six-second fixture; no new recognition quality acceptance or long-input claim',
     ];
     await write(path.join(output, 'result.json'), result);

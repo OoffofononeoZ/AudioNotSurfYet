@@ -1,3 +1,8 @@
+import {
+    exerciseAppliedTimeline,
+    exerciseCandidateTimeline,
+    exerciseTimelineTrackChange,
+} from '../support/candidate-timeline-flow.mjs';
 import { openEditorWorkspace } from '../support/editor-workspaces';
 import { addMarkerLane } from '../support/editor-marking';
 import fs from 'node:fs/promises';
@@ -5,7 +10,8 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { createHash } from 'node:crypto';
 import { test, expect, type Page } from '@playwright/test';
-import { chooseFiles, installFilePickerStub } from '../support/file-picker';
+import { chooseFiles, installFilePickerStub, queuePickerData } from '../support/file-picker';
+import { chooseEditorProjectImport } from '../support/project-actions';
 import { FT_MODELS } from '../../src/processing/modelManifest';
 const TRANSCRIPTION_MODELS = (
     JSON.parse(readFileSync('src/transcription/model-artifacts.json', 'utf8')) as { models: Array<{ file: string }> }
@@ -225,6 +231,7 @@ test('Editor real FT → six-role candidates → auxiliary audition → atomic a
     expect(record.bundle.result.candidates.every(candidate => candidate.acoustics)).toBe(true);
     await page.getByTestId('transcription-review-view').selectOption('notes');
     await page.getByTestId('transcription-sensitivity').selectOption('sensitive');
+    await exerciseCandidateTimeline(page);
     for (const instrument of ['低音', '人声', '钢琴', '吉他', '其他音色', '未知乐器']) {
         const input = page.getByRole('spinbutton', { name: `${instrument}长短分界毫秒` });
         await input.fill('10000');
@@ -250,6 +257,15 @@ test('Editor real FT → six-role candidates → auxiliary audition → atomic a
     );
     await fs.writeFile(path.join(directory, 'examples.json'), JSON.stringify(exampleFlow, null, 2), 'utf8');
     const after = await project(page);
+    const appliedRecords = await records(page);
+    await exerciseAppliedTimeline(page);
+    expect(await project(page)).toEqual(after);
+    expect(await records(page)).toEqual(appliedRecords);
+    await exerciseTimelineTrackChange(page);
+    await queuePickerData(page, [{ name: 'applied.json', mimeType: 'application/json', text: JSON.stringify(after) }]);
+    await chooseEditorProjectImport(page);
+    await expect.poll(async () => (await project(page)).lanes).toEqual(after.lanes);
+    await openEditorWorkspace(page, 'transcription');
     expect(after.tempoMap).toEqual(before.tempoMap);
     expect(after.lanes[0]).toEqual(before.lanes[0]);
     await fs.writeFile(path.join(directory, 'applied-project-v1.json'), JSON.stringify(after, null, 2));

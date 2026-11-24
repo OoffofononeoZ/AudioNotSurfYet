@@ -103,6 +103,7 @@
         </div>
         <EditorCandidateTimeline
             :markers="preview.markers"
+            :track-id="result.identity.trackId"
             :duration="duration"
             :playback="playback"
             :active="active"
