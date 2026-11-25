@@ -50,7 +50,7 @@ export class ChunkedAudition {
             source.sampleRate < 8000 ||
             source.sampleRate > 192000 ||
             !source.roles.length ||
-            source.roles.length > 4 ||
+            source.roles.length > (source.kind === 'separation' ? 6 : 4) ||
             new Set(source.roles).size !== source.roles.length ||
             source.mutedRoles.some(role => !source.roles.includes(role))
         )

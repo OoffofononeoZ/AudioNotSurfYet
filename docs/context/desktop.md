@@ -13,6 +13,8 @@
 
 ## 架构合同
 
+Web 与 Windows 桌面端共用[三模型分离工作区](../architecture/processing/editor-separation.md)，Spleeter 读取应用资源，HT-Demucs 6s 复用自动标记的固定模型下载入口与本地缓存。
+
 候选时间预览复用手工标记的播放定位服务。Windows ASAR 专项 `transcription-c995af26-7bf0-4afe-81e1-55a415d843b2` 在六秒固定复核结果上离线验证了轨道滚动、15% 播放线、分轨定位和拖动中换歌，浏览前后候选与导出工程一致。操作说明见[主要音色与复核](../architecture/processing/editor-auto-marking.md#主要音色与复核)。
 
 钢琴独立分轨的 Windows ASAR 专项 `transcription-233939bf-a6d3-49ba-a791-b8ad7cca2e05` 校验了包内五个模型的实际字节，完成首次权重下载、六角色推断、钢琴试听、应用、离线恢复与重算、取消释放、缓存损坏保护和人工标记保留。使用六秒夹具，文件保存位置由测试提供。曲目质量另见[钢琴配对评测](../architecture/processing/editor-auto-marking.md)。

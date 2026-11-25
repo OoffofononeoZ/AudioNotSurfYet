@@ -149,7 +149,10 @@ const detachShutdown = platform.lifecycle.register(
         editor: editorController,
         visualizer: visualizerController,
         transcription: editorTranscription,
-        separation: editorSeparation,
+        separation: {
+            getSnapshot: () => editorSeparation.workspaceService.getSnapshot(),
+            cancel: () => editorSeparation.workspaceService.cancel(),
+        },
         repository: sessionRepository,
         session: () => ({ persistence: audioSessionStore.persistence, playback: audioSessionStore.playback }),
         audioReady,

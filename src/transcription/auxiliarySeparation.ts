@@ -1,3 +1,4 @@
+import { SIX_ROLES, type SeparationRole } from '../processing/separationModels';
 import { interleave, RollingOverlapAdd, SincResampler, StemSummary, wavHeader } from '../processing/dsp';
 import {
     FT_FRAMES,
@@ -57,8 +58,7 @@ export function auxiliaryProvenance(
     };
 }
 
-// This session is independent of four FT specialist outputs. Only its last two
-// rows leave the segment; the other four never become audition or note sources.
+// Transcription requests only its auxiliary instruments from the shared six-row model.
 export async function separateAuxiliary(
     sourceRef: StagedPcm,
     directoryId: string,
@@ -72,6 +72,24 @@ export async function separateAuxiliary(
     if (!/^transcription-[a-f0-9-]{36}$/.test(directoryId) || directoryId === sourceRef.directory) {
         throw new ProcessingError('invalid-request', 'Auxiliary analysis requires its own result directory.');
     }
+    const result = await separateDemucsRows(sourceRef, directoryId, signal, progress, roles, modelBase);
+    return {
+        ...result,
+        provenance: auxiliaryProvenance(
+            guitarOnly
+                ? { guitar: 'htdemucs-6s-webgpu' }
+                : { guitar: 'htdemucs-6s-webgpu', piano: 'htdemucs-6s-webgpu' },
+        ),
+    };
+}
+export async function separateDemucsRows<R extends SeparationRole>(
+    sourceRef: StagedPcm,
+    directoryId: string,
+    signal: AbortSignal,
+    progress: TranscriptionProgress,
+    roles: readonly R[],
+    modelBase?: string,
+) {
     const started = performance.now();
     const source = await openPcm(sourceRef, signal);
     const timings = {
@@ -151,7 +169,7 @@ export async function separateAuxiliary(
                     progress('auxiliary-persist', start, frames);
                     at = performance.now();
                     for (let index = 0; index < roles.length; index++) {
-                        const offset = (index + 4) * 2 * FT_FRAMES;
+                        const offset = SIX_ROLES.indexOf(roles[index]!) * 2 * FT_FRAMES;
                         const channels: [Float32Array, Float32Array] = [
                             tensor.data.slice(offset, offset + FT_FRAMES),
                             tensor.data.slice(offset + FT_FRAMES, offset + 2 * FT_FRAMES),
@@ -193,11 +211,6 @@ export async function separateAuxiliary(
                 source: sourceRef,
                 stems,
                 timings,
-                provenance: auxiliaryProvenance(
-                    guitarOnly
-                        ? { guitar: 'htdemucs-6s-webgpu' }
-                        : { guitar: 'htdemucs-6s-webgpu', piano: 'htdemucs-6s-webgpu' },
-                ),
             };
         } finally {
             await session.release();

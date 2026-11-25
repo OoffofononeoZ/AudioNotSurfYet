@@ -4,18 +4,28 @@
         data-testid="editor-separation"
         :data-state="state.status"
         :data-active="active"
-        aria-label="四轨音频分离">
+        aria-label="音频分离">
         <div class="stem-intro">
             <div class="intro-copy">
                 <span class="section-kicker"><span class="local-dot" /> SOURCE SEPARATION</span>
-                <h2>将原曲分离为鼓，低音，伴奏与人声四轨</h2>
+                <h2>音频分离</h2>
                 <div class="intro-actions">
+                    <label
+                        >分离模型
+                        <select
+                            aria-label="分离模型"
+                            :value="model"
+                            :disabled="busy || switching"
+                            @change="selectModel">
+                            <option v-for="(entry, id) in models" :key="id" :value="id">{{ entry.label }}</option>
+                        </select></label
+                    >
                     <button
                         v-if="!busy"
                         class="separate-button"
                         type="button"
                         data-testid="editor-separate-start"
-                        :disabled="!state.trackId"
+                        :disabled="!state.trackId || switching"
                         @click="service.start()">
                         <svg viewBox="0 0 24 24" aria-hidden="true">
                             <path d="M12 3v18M5 7v10M19 7v10M2 10v4M22 10v4" />
@@ -39,17 +49,21 @@
                     </button>
                     <span class="download-hint" data-testid="editor-model-download-size">
                         {{
-                            state.storage
-                                ? state.storage.missingModelBytes
-                                    ? `待下载模型 ${formatBytes(state.storage.missingModelBytes)}`
-                                    : '四个模型已缓存 · 校验后复用'
-                                : '正在检查本地缓存…'
+                            model === 'spleeter'
+                                ? '五个权重随应用内置，按需加载'
+                                : state.storage
+                                  ? state.storage.missingModelBytes
+                                      ? `待下载模型 ${formatBytes(state.storage.missingModelBytes)}`
+                                      : model === 'ft'
+                                        ? '四个模型已缓存 · 校验后复用'
+                                        : '模型已缓存 · 校验后复用'
+                                  : '正在检查本地缓存…'
                         }}
                     </span>
                 </div>
                 <span class="intro-footnote">处理可能需要较长时间，可切回标记编辑继续工作。</span>
             </div>
-            <div class="separation-art" aria-hidden="true">
+            <div v-if="model === 'ft'" class="separation-art" aria-hidden="true">
                 <div class="source-orb">
                     <svg viewBox="0 0 40 40"><path d="M8 18v4m6-10v16m6-21v26m6-19v12m6-9v6" /></svg><span>MIX</span>
                 </div>
@@ -97,7 +111,7 @@
                     {{ clockTime((state.progress?.processingElapsedMs ?? 0) / 1000) }}</span
                 >
             </div>
-            <div class="model-steps">
+            <div v-if="model === 'ft'" class="model-steps">
                 <span
                     v-for="(role, index) in roles"
                     :key="role"
@@ -121,10 +135,10 @@
             ><button type="button" @click="storageOpen = true">查看缓存</button>
         </div>
 
-        <div class="results-heading">
+        <div :inert="switching" class="results-heading">
             <div>
-                <span class="section-kicker">STEMS / {{ state.result ? '04' : '00' }}</span>
-                <h3>{{ state.result ? '四轨分离结果' : '声音的四个层次' }}</h3>
+                <span class="section-kicker">STEMS / {{ state.result ? '0' + roles.length : '00' }}</span>
+                <h3>{{ state.result ? models[model].label + '分离结果' : '输出音轨' }}</h3>
             </div>
             <div class="results-tools">
                 <span v-if="state.result" class="result-badge" data-testid="editor-separation-saved">{{
@@ -141,7 +155,7 @@
             </div>
         </div>
 
-        <div v-if="state.result" class="stem-results" data-testid="editor-stem-results">
+        <div v-if="state.result" :inert="switching" class="stem-results" data-testid="editor-stem-results">
             <div
                 class="audition-bar"
                 role="group"
@@ -266,6 +280,7 @@
         <Transition name="storage-reveal">
             <section
                 v-if="storageOpen"
+                :inert="switching"
                 class="storage-panel"
                 data-testid="editor-separation-storage"
                 aria-label="分离缓存设置">
@@ -285,8 +300,10 @@
                                 }}</small
                             ></strong
                         ><span
-                            >浏览器报告的站点占用 · 模型 {{ state.storage?.modelCount ?? 0 }}/4 · 结果
-                            {{ state.storage?.resultCount ?? 0
+                            >浏览器报告的站点占用 · 模型 {{ state.storage?.modelCount ?? 0 }}/{{
+                                models[model].assets.length
+                            }}
+                            · 结果 {{ state.storage?.resultCount ?? 0
                             }}<template v-if="state.storage?.orphanCount">
                                 · 残留 {{ state.storage.orphanCount }}</template
                             ></span
@@ -324,8 +341,10 @@
                 <div v-if="pendingClear" class="clear-confirm" role="group" aria-label="确认清理">
                     <span>{{
                         pendingClear === 'results'
-                            ? '删除全部Editor分离结果及残留文件？之后可重新分离。'
-                            : '删除四个模型缓存？下次使用需要重新下载。'
+                            ? '删除所有歌曲的 ' + models[model].label + ' 分离结果及残留文件？'
+                            : '清除 ' +
+                              models[model].label +
+                              ' 的缓存权重？分离和使用这些权重的自动标记下次需要重新加载。'
                     }}</span
                     ><button
                         type="button"
@@ -345,7 +364,7 @@ import PlatformDownload from './platform/PlatformDownload.vue';
 import { computed, onBeforeUnmount, ref, shallowRef, watch } from 'vue';
 import type { PlaybackSnapshot } from '../types/audio';
 import type { StemArtifact } from '../processing/kernel';
-import { FT_ROLES, type StemRole } from '../processing/modelManifest';
+import { models, type SeparationModel, type SeparationRole } from '../processing/separationModels';
 import { useEditorSeparationService } from '../processing/editorSeparationService';
 import {
     STEM_PRESENTATION,
@@ -357,12 +376,37 @@ import {
 } from '../processing/presentation';
 const props = defineProps<{ trackId: string; trackName: string; playback: PlaybackSnapshot; active: boolean }>();
 const emit = defineEmits<{ seek: [seconds: number] }>();
-const service = useEditorSeparationService(),
-    state = shallowRef(service.getSnapshot()),
-    roles = FT_ROLES;
-const unsubscribe = service.subscribe(snapshot => {
-    state.value = snapshot;
-});
+const rootService = useEditorSeparationService(),
+    service = shallowRef(rootService.workspaceService);
+const state = shallowRef(service.value.getSnapshot()),
+    model = computed(() => service.value.model),
+    roles = computed<readonly SeparationRole[]>(() => models[model.value].roles),
+    switching = ref(false);
+let unsubscribe = () => {},
+    mounted = true;
+function observe() {
+    unsubscribe();
+    service.value = rootService.workspaceService;
+    unsubscribe = service.value.subscribe(snapshot => {
+        state.value = snapshot;
+    });
+}
+observe();
+async function selectModel(event: Event) {
+    if (switching.value) return;
+    switching.value = true;
+    try {
+        await rootService.selectModel((event.target as HTMLSelectElement).value as SeparationModel, () => {
+            if (mounted) observe();
+        });
+    } finally {
+        if (mounted) {
+            observe();
+            switching.value = false;
+            pendingClear.value = null;
+        }
+    }
+}
 const storageOpen = ref(false),
     pendingClear = ref<'results' | 'models' | null>(null),
     cacheGiB = ref(state.value.cacheLimit / 1024 ** 3),
@@ -373,7 +417,9 @@ const phaseLabel = computed(() =>
         ? '检查本地分离结果'
         : state.value.status === 'cancelling'
           ? '取消并清理本次任务'
-          : (PHASE_LABELS[state.value.progress?.phase ?? ''] ?? '准备开始分离'),
+          : model.value === 'spleeter' && state.value.progress?.phase === 'model-download'
+            ? '读取内置权重'
+            : (PHASE_LABELS[state.value.progress?.phase ?? ''] ?? '准备开始分离'),
 );
 const determinate = computed(
     () =>
@@ -384,8 +430,10 @@ const determinate = computed(
 const phaseRatio = computed(() =>
     Math.min(1, Math.max(0, (state.value.progress?.completedUnits ?? 0) / (state.value.progress?.totalUnits ?? 1))),
 );
-const currentRole = computed(() => currentModelRole(state.value.progress?.phase, state.value.role));
-const activeRoleIndex = computed(() => (currentRole.value ? roles.indexOf(currentRole.value) : -1));
+const currentRole = computed(() =>
+    model.value === 'ft' ? currentModelRole(state.value.progress?.phase, state.value.role) : null,
+);
+const activeRoleIndex = computed(() => (currentRole.value ? roles.value.indexOf(currentRole.value) : -1));
 const progressDetail = computed(() => {
     const p = state.value.progress;
     if (!p || !determinate.value) return '完成当前阶段后继续更新';
@@ -399,26 +447,26 @@ const duration = computed(
 const cursorRatio = computed(() => Math.min(1, Math.max(0, props.playback.currentTimeSeconds / (duration.value || 1))));
 const ftSelected = computed(
     () =>
-        props.playback.audition?.kind === 'ft' &&
+        props.playback.audition?.kind === (model.value === 'ft' ? 'ft' : 'separation') &&
         props.playback.audition.resultId === state.value.result?.source.directory,
 );
 const plots = computed(
     () =>
         Object.fromEntries(state.value.result?.stems.map(stem => [stem.role, stemPaths(stem)]) ?? []) as Partial<
-            Record<StemRole, ReturnType<typeof stemPaths>>
+            Record<SeparationRole, ReturnType<typeof stemPaths>>
         >,
 );
 function liveEnergy(stem: StemArtifact): string {
     const index = Math.min(stem.energy.length - 1, Math.max(0, Math.floor(props.playback.currentTimeSeconds * 30)));
     return ((stem.energy[index] ?? 0) * stem.energyScale + stem.energyOffset).toFixed(1);
 }
-function exportName(role: StemRole): string {
+function exportName(role: SeparationRole): string {
     return `${
         props.trackName
             .replace(/\.[^.]+$/, '')
             .replace(/[<>:"/\\|?*\x00-\x1f]/g, '_')
             .slice(0, 100) || 'audio'
-    }-${role}.wav`;
+    }-${model.value}-${role}.wav`;
 }
 function seekFromPointer(event: MouseEvent): void {
     const bounds = (event.currentTarget as HTMLElement).getBoundingClientRect();
@@ -440,7 +488,7 @@ function seekFromKeyboard(event: KeyboardEvent): void {
 }
 function saveLimit(): void {
     try {
-        service.setCacheLimit(cacheGiB.value * 1024 ** 3);
+        service.value.setCacheLimit(cacheGiB.value * 1024 ** 3);
         settingsMessage.value = '缓存上限已保存，实际可用空间仍受浏览器限制。';
     } catch (error) {
         settingsMessage.value = error instanceof Error ? error.message : '无法保存上限。';
@@ -449,18 +497,23 @@ function saveLimit(): void {
 function confirmClear(): void {
     const kind = pendingClear.value;
     pendingClear.value = null;
-    if (kind) void service.clear(kind);
+    if (kind) void service.value.clear(kind);
 }
 watch(
     () => props.trackId,
     id => {
-        void service.bind(id);
+        const binding = rootService.restoreWorkspace(id);
+        observe();
+        void binding.then(() => {
+            if (mounted && props.trackId === id) observe();
+        });
     },
     { immediate: true },
 );
 onBeforeUnmount(() => {
+    mounted = false;
     unsubscribe();
-    if (service.getSnapshot().trackId === props.trackId) void service.bind(null);
+    if (rootService.getSnapshot().trackId === props.trackId) void rootService.bind(null);
 });
 </script>
 

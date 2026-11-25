@@ -49,7 +49,7 @@ export interface PlaybackSnapshot {
     playbackChangesPitch: boolean;
     error?: PlaybackError;
     audition?: {
-        kind: 'original' | 'ft' | 'auxiliary';
+        kind: 'original' | 'ft' | 'auxiliary' | 'separation';
         label: string;
         resultId?: string;
         roles: string[];

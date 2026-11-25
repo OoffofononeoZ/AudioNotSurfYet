@@ -1,3 +1,4 @@
+import { verifyAlternativeSeparation } from '../support/separation-model-flow.mjs';
 import {
     exerciseAppliedTimeline,
     exerciseCandidateTimeline,
@@ -17,13 +18,16 @@ import { installDialogFixture, queueOpen, queueSave } from './dialog-fixture.mjs
 import { exerciseStoredSoundExamples, storedExampleProfiles } from '../support/sound-example-flow.mjs';
 
 const root = fileURLToPath(new URL('../../', import.meta.url));
+const modelsOnly = process.argv.includes('--separation-from');
 const timelineOnly = process.argv.includes('--timeline-from');
-const flag = process.argv.indexOf(timelineOnly ? '--timeline-from' : '--profile-from');
+const flag = process.argv.indexOf(
+    modelsOnly ? '--separation-from' : timelineOnly ? '--timeline-from' : '--profile-from',
+);
 assert(
     flag !== -1,
     'Pass --profile-from with a cold FT result or --timeline-from with a completed transcription result',
 );
-const fixtureProfile = await (timelineOnly ? verifiedTranscriptionProfile : verifiedFtProfile)(
+const fixtureProfile = await (timelineOnly || modelsOnly ? verifiedTranscriptionProfile : verifiedFtProfile)(
     root,
     process.argv[flag + 1],
 );
@@ -409,7 +413,29 @@ async function verifyCachedTimeline() {
 }
 
 try {
-    if (timelineOnly) await verifyCachedTimeline();
+    if (modelsOnly) {
+        await launch(true);
+        await workspace('separation');
+        await expect(page.getByTestId('editor-separation-saved')).toHaveText('已恢复本地结果', { timeout: 60000 });
+        const original = await exported();
+        await verifyAlternativeSeparation(page, async (model, role) => {
+            const file = path.join(native.directory, model + '-' + role + '.wav');
+            await queueSave(app, file);
+            await page.getByTestId('editor-export-' + role).click();
+            await expect
+                .poll(() =>
+                    fs
+                        .stat(file)
+                        .then(x => x.size)
+                        .catch(() => 0),
+                )
+                .toBe(44 + 44100 * 6 * 8);
+            return fs.readFile(file);
+        });
+        await expect(page.locator('.stem-track')).toHaveCount(4);
+        assert.deepEqual(await exported(), original);
+        result.checks.independentSeparationModels = 'passed';
+    } else if (timelineOnly) await verifyCachedTimeline();
     else await verifyInference();
     assert.deepEqual(errors, []);
     result.status = 'passed';

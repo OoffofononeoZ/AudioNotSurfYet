@@ -1,3 +1,4 @@
+import { models, type SeparationModel, type SeparationRole } from './separationModels';
 import { inject, type InjectionKey } from 'vue';
 import type { DecodedAudioCopyPort } from '../analysis/pcm';
 import type { SeparationResult } from './kernel';
@@ -21,7 +22,7 @@ export interface EditorSeparationSnapshot {
     trackId: string | null;
     status: EditorSeparationStatus;
     result: SeparationResult | null;
-    urls: Partial<Record<StemRole, string>>;
+    urls: Partial<Record<SeparationRole, string>>;
     progress: Extract<WorkerEvent, { type: 'progress' }> | null;
     role: StemRole | null;
     restored: boolean;
@@ -29,7 +30,7 @@ export interface EditorSeparationSnapshot {
     errorCode: string | null;
     storage: ProcessingStorageSummary | null;
     cacheLimit: number;
-    mutedRoles: StemRole[];
+    mutedRoles: SeparationRole[];
     auditionPreparing: boolean;
     auditionMessage: string | null;
 }
@@ -48,6 +49,52 @@ const errors: Record<string, string> = {
     'inference-failed': '分离未能完成。你可以重试，或继续原曲播放和手动编辑。',
 };
 export class EditorSeparationService {
+    readonly model: SeparationModel;
+    private preference: { trackId: string; model: SeparationModel } | null = null;
+    async restoreWorkspace(trackId: string) {
+        await this.bind(trackId);
+        await this.binding;
+        if (this.state.trackId === trackId && this.preference?.trackId === trackId)
+            await this.selectModel(this.preference.model);
+    }
+    private alternative: EditorSeparationService | null = null;
+    get workspaceService(): EditorSeparationService {
+        return this.alternative ?? this;
+    }
+    async selectModel(model: SeparationModel, selected?: () => void): Promise<void> {
+        const current = this.workspaceService;
+        if (current.model === model || busyStatuses.has(current.state.status)) return;
+        const trackId = this.state.trackId,
+            generation = this.generation;
+        await current.stopAudition(true);
+        if (current !== this.workspaceService || this.generation !== generation || !trackId || this.disposed) return;
+        this.preference = { trackId, model };
+        const previous = this.alternative;
+        this.alternative = null;
+        if (previous) await previous.dispose();
+        if (this.generation !== generation || this.disposed) return;
+        if (model !== 'ft') {
+            this.alternative = new EditorSeparationService(this.port, this.transport, { model, gate: this.gate });
+            this.alternative.setCacheLimit(current.state.cacheLimit);
+            selected?.();
+            await this.alternative.bind(trackId);
+        } else {
+            this.setCacheLimit(current.state.cacheLimit);
+            selected?.();
+            // FT remains bound for Analyzer and transcription while a different model is on screen.
+            if (this.state.result) {
+                try {
+                    const abort = new AbortController();
+                    this.io = abort;
+                    await this.verifyCurrentResult(abort.signal);
+                    this.guard(generation, abort.signal);
+                    this.update({ restored: true });
+                } catch {
+                    if (this.generation === generation && !this.disposed) await this.bind(trackId, true);
+                }
+            }
+        }
+    }
     private readonly controller: ControllerPort;
     private readonly repository: EditorStemRepositoryPort;
     private listeners = new Set<(snapshot: EditorSeparationSnapshot) => void>();
@@ -96,6 +143,7 @@ export class EditorSeparationService {
         port: DecodedAudioCopyPort,
         transport: AuditionTransportPort,
         options: {
+            model?: SeparationModel;
             gate?: EditorProcessingGate;
             controller?: ControllerPort;
             repository?: EditorStemRepositoryPort;
@@ -104,6 +152,7 @@ export class EditorSeparationService {
             isGpuAvailable?: () => boolean;
         } = {},
     ) {
+        this.model = options.model ?? 'ft';
         this.port = port;
         this.transport = transport;
         this.gate = options.gate ?? new EditorProcessingGate();
@@ -113,7 +162,7 @@ export class EditorSeparationService {
         });
         this.isGpuAvailable = options.isGpuAvailable ?? (() => typeof navigator !== 'undefined' && !!navigator.gpu);
         this.controller = options.controller ?? new SeparationController();
-        this.repository = options.repository ?? new EditorStemRepository();
+        this.repository = options.repository ?? new EditorStemRepository(this.model);
         this.createUrl = options.createUrl ?? (blob => URL.createObjectURL(blob));
         this.revokeUrl = options.revokeUrl ?? (url => URL.revokeObjectURL(url));
         try {
@@ -182,14 +231,17 @@ export class EditorSeparationService {
             throw new ProcessingError('source-identity-mismatch', '分离结果已经改变，请重新选择当前结果。');
         return verified;
     }
-    async bind(trackId: string | null): Promise<void> {
+    async bind(trackId: string | null, revalidate = false): Promise<void> {
         if (this.disposed) return;
-        if (trackId === this.state.trackId && trackId !== null) return;
+        if (trackId === this.state.trackId && trackId !== null && !revalidate) return;
+        if (trackId && this.preference?.trackId !== trackId) this.preference = null;
         const generation = ++this.generation;
         this.io?.abort();
         this.controller.cancel();
         this.revoke();
-        const auditionStop = this.stopAudition();
+        const previous = this.alternative;
+        this.alternative = null;
+        const auditionStop = Promise.all([this.stopAudition(), previous?.dispose()]);
         this.update({
             trackId,
             status: trackId ? 'restoring' : 'idle',
@@ -242,7 +294,7 @@ export class EditorSeparationService {
         signal: AbortSignal,
         restored: boolean,
     ): Promise<void> {
-        const urls: Partial<Record<StemRole, string>> = {};
+        const urls: Partial<Record<SeparationRole, string>> = {};
         try {
             for (const stem of result.stems) {
                 const blob = await this.repository.wav(result, stem.role);
@@ -269,7 +321,7 @@ export class EditorSeparationService {
             throw error;
         }
     }
-    async readStemFile(role: StemRole, expectedResult: string, signal: AbortSignal): Promise<Blob> {
+    async readStemFile(role: SeparationRole, expectedResult: string, signal: AbortSignal): Promise<Blob> {
         signal.throwIfAborted();
         const result = this.state.result,
             generation = this.generation;
@@ -288,7 +340,7 @@ export class EditorSeparationService {
     }
     async start(): Promise<void> {
         if (this.disposed || !this.state.trackId || busyStatuses.has(this.state.status) || this.operation) return;
-        if (!this.isGpuAvailable()) {
+        if (this.model !== 'spleeter' && !this.isGpuAvailable()) {
             this.update({
                 status: 'error',
                 errorCode: 'webgpu-unavailable',
@@ -323,7 +375,12 @@ export class EditorSeparationService {
                             });
                     },
                     undefined,
-                    { editor: true, cacheLimit: this.state.cacheLimit },
+                    {
+                        editor: true,
+                        cacheLimit: this.state.cacheLimit,
+                        model: this.model,
+                        missingModelBytes: this.state.storage?.missingModelBytes,
+                    },
                 );
                 this.guard(generation, abort.signal);
                 if (JSON.stringify(this.port.getDecodedAudioDescriptor()) !== JSON.stringify(result.source.descriptor))
@@ -385,7 +442,7 @@ export class EditorSeparationService {
         if (this.disposed || !this.state.result || this.state.status === 'clearing') return;
         if (this.state.auditionPreparing) {
             if (
-                this.playback.audition?.kind === 'ft' &&
+                this.playback.audition?.kind === (this.model === 'ft' ? 'ft' : 'separation') &&
                 this.playback.audition.resultId === this.state.result.source.directory
             ) {
                 ++this.auditionGeneration;
@@ -400,7 +457,10 @@ export class EditorSeparationService {
             return;
         }
         const result = this.state.result;
-        if (this.playback.audition?.kind === 'ft' && this.playback.audition.resultId === result.source.directory) {
+        if (
+            this.playback.audition?.kind === (this.model === 'ft' ? 'ft' : 'separation') &&
+            this.playback.audition.resultId === result.source.directory
+        ) {
             try {
                 if (this.playback.state === 'playing' || this.playback.state === 'buffering') this.transport.pause();
                 else await this.transport.play();
@@ -419,11 +479,11 @@ export class EditorSeparationService {
             try {
                 const source = await createStemAuditionSource(
                     {
-                        kind: 'ft',
+                        kind: this.model === 'ft' ? 'ft' : 'separation',
                         directory: result.source.directory,
                         resultId: result.source.directory,
                         trackId: result.source.descriptor.trackId,
-                        label: 'FT 四轨混音',
+                        label: this.model === 'ft' ? 'FT 四轨混音' : models[this.model].label + '混音',
                         stems: result.stems,
                         mutedRoles: this.state.mutedRoles,
                     },
@@ -451,7 +511,7 @@ export class EditorSeparationService {
         await work;
         if (this.auditionOperation === work) this.auditionOperation = null;
     }
-    toggleMuted(role: StemRole): void {
+    toggleMuted(role: SeparationRole): void {
         if (this.disposed || !this.state.result || this.state.status === 'clearing') return;
         const muted = !this.state.mutedRoles.includes(role);
         const roles = this.state.mutedRoles.filter(value => value !== role);
@@ -459,12 +519,18 @@ export class EditorSeparationService {
         this.update({ mutedRoles: roles });
         if (this.pendingAuditionSource) this.pendingAuditionSource.mutedRoles = [...roles];
         if (
-            this.playback.audition?.kind === 'ft' &&
+            this.playback.audition?.kind === (this.model === 'ft' ? 'ft' : 'separation') &&
             this.playback.audition.resultId === this.state.result.source.directory
         )
             this.transport.setAuditionMuted(role, muted);
     }
-    private async stopAudition(): Promise<void> {
+    private async stopAudition(ownedOnly = this.model !== 'ft'): Promise<void> {
+        if (
+            ownedOnly &&
+            !this.auditionOperation &&
+            (!this.state.result || this.playback.audition?.resultId !== this.state.result.source.directory)
+        )
+            return;
         ++this.auditionGeneration;
         this.auditionIo?.abort();
         this.pendingAuditionSource = null;
@@ -475,7 +541,7 @@ export class EditorSeparationService {
     }
     async returnToOriginal(): Promise<void> {
         try {
-            await this.stopAudition();
+            await this.stopAudition(false);
         } catch (error) {
             if (!this.disposed)
                 this.update({ auditionMessage: error instanceof Error ? error.message : '无法返回原曲。' });
@@ -535,6 +601,9 @@ export class EditorSeparationService {
     }
     async dispose(): Promise<void> {
         this.disposed = true;
+        const previous = this.alternative;
+        this.alternative = null;
+        await previous?.dispose();
         ++this.generation;
         this.io?.abort();
         this.controller.cancel();

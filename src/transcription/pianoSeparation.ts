@@ -20,11 +20,26 @@ export async function separatePiano(
     write: (pcm: Stereo) => Promise<void>,
     modelBase?: string,
 ) {
+    return separateSpleeter(ort, source, signal, progress, ['piano'], (_role, pcm) => write(pcm), modelBase);
+}
+export async function separateSpleeter<R extends string>(
+    ort: OrtModule,
+    source: PcmReader,
+    signal: AbortSignal,
+    progress: TranscriptionProgress,
+    roles: readonly R[],
+    write: (role: R, pcm: Stereo) => Promise<void>,
+    modelBase?: string,
+) {
     if (source.sampleRate !== 44100) throw Error('Expected 44.1 kHz piano input');
     const sessions: ModelSession[] = [];
     const fft = new PianoFft(4096),
         frames = Math.ceil((source.frames + size) / hop);
-    const tail = [new Float64Array(size - hop), new Float64Array(size - hop)];
+    const outputs = roles.map(role => {
+        const index = manifest.separation.findIndex(asset => asset.stem === role);
+        if (index < 0) throw Error('Unknown Spleeter output');
+        return { role, index, tail: [new Float64Array(size - hop), new Float64Array(size - hop)] };
+    });
     const started = performance.now();
     try {
         for (const model of manifest.separation) {
@@ -90,52 +105,53 @@ export async function separatePiano(
             } finally {
                 input.dispose();
             }
-            const pianoIndex = manifest.separation.findIndex(s => s.stem === 'piano');
-            const start = Math.max(0, -origin),
-                end = Math.min(count * hop, source.frames - origin);
-            const channels: Stereo = [
-                new Float32Array(Math.max(0, end - start)),
-                new Float32Array(Math.max(0, end - start)),
-            ];
-            for (let ch = 0; ch < 2; ch++) {
-                const mix = new Float64Array(length);
-                mix.set(tail[ch]!);
-                for (let f = 0; f < count; f++) {
-                    fft.real.fill(0);
-                    fft.imag.fill(0);
-                    for (let k = 0; k < bins; k++) {
-                        const i = (ch * segment + f) * bins + k,
-                            p = ch * specSize + f * bins + k;
-                        let max = -Infinity,
-                            sum = 0,
-                            sum2 = 0,
-                            piano = 0;
-                        for (const l of logits) max = Math.max(max, l[i]!);
-                        for (let s = 0; s < logits.length; s++) {
-                            const e = Math.exp(logits[s]![i]! - max);
-                            sum += e;
-                            sum2 += e * e;
-                            if (s === pianoIndex) piano = e;
+            for (const { role, index: stemIndex, tail } of outputs) {
+                const start = Math.max(0, -origin),
+                    end = Math.min(count * hop, source.frames - origin);
+                const channels: Stereo = [
+                    new Float32Array(Math.max(0, end - start)),
+                    new Float32Array(Math.max(0, end - start)),
+                ];
+                for (let ch = 0; ch < 2; ch++) {
+                    const mix = new Float64Array(length);
+                    mix.set(tail[ch]!);
+                    for (let f = 0; f < count; f++) {
+                        fft.real.fill(0);
+                        fft.imag.fill(0);
+                        for (let k = 0; k < bins; k++) {
+                            const i = (ch * segment + f) * bins + k,
+                                p = ch * specSize + f * bins + k;
+                            let max = -Infinity,
+                                sum = 0,
+                                sum2 = 0,
+                                weight = 0;
+                            for (const l of logits) max = Math.max(max, l[i]!);
+                            for (let s = 0; s < logits.length; s++) {
+                                const e = Math.exp(logits[s]![i]! - max);
+                                sum += e;
+                                sum2 += e * e;
+                                if (s === stemIndex) weight = e;
+                            }
+                            const power = mag[i]! ** 2,
+                                epsilon = 1e-10 * sum * sum;
+                            const mask = (power * weight * weight + epsilon / 5) / (power * sum2 + epsilon);
+                            fft.real[k] = real[p]! * mask;
+                            fft.imag[k] = imag[p]! * mask;
+                            if (k) {
+                                fft.real[size - k] = fft.real[k]!;
+                                fft.imag[size - k] = -fft.imag[k]!;
+                            }
                         }
-                        const power = mag[i]! ** 2,
-                            epsilon = 1e-10 * sum * sum;
-                        const mask = (power * piano * piano + epsilon / 5) / (power * sum2 + epsilon);
-                        fft.real[k] = real[p]! * mask;
-                        fft.imag[k] = imag[p]! * mask;
-                        if (k) {
-                            fft.real[size - k] = fft.real[k]!;
-                            fft.imag[size - k] = -fft.imag[k]!;
-                        }
+                        fft.transform(true);
+                        for (let i = 0; i < size; i++)
+                            mix[f * hop + i] = mix[f * hop + i]! + fft.real[i]! * hann[i]! * (2 / 3);
                     }
-                    fft.transform(true);
-                    for (let i = 0; i < size; i++)
-                        mix[f * hop + i] = mix[f * hop + i]! + fft.real[i]! * hann[i]! * (2 / 3);
+                    tail[ch]!.set(mix.subarray(count * hop));
+                    channels[ch]!.set(mix.subarray(start, end));
                 }
-                tail[ch]!.set(mix.subarray(count * hop));
-                channels[ch]!.set(mix.subarray(start, end));
+                checkCancelled(signal);
+                if (channels[0].length) await write(role, channels);
             }
-            checkCancelled(signal);
-            if (channels[0].length) await write(channels);
             progress('auxiliary-persist', Math.min(source.frames, Math.max(0, origin + count * hop)), source.frames);
         }
         return { modelMs };
